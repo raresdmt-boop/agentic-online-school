@@ -1,0 +1,129 @@
+package ro.mycode.onlineschool.courses.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import ro.mycode.onlineschool.courses.CourseFixtures;
+import ro.mycode.onlineschool.courses.dto.CourseRequest;
+import ro.mycode.onlineschool.courses.dto.CourseResponse;
+import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
+import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
+import ro.mycode.onlineschool.courses.model.Course;
+import ro.mycode.onlineschool.courses.repository.CourseRepository;
+
+@ExtendWith(MockitoExtension.class)
+class CourseCommandServiceTest {
+
+    @Mock
+    private CourseRepository courseRepository;
+
+    @InjectMocks
+    private CourseCommandServiceImpl courseCommandService;
+
+    @Test
+    void createSavesCourseWhenTitleIsFree() {
+        // Arrange
+        when(courseRepository.existsByTitle("Java F1")).thenReturn(false);
+        when(courseRepository.save(any(Course.class))).thenReturn(CourseFixtures.java(1L));
+
+        // Act
+        CourseResponse created = courseCommandService.create(CourseFixtures.javaRequest());
+
+        // Assert
+        assertThat(created).isEqualTo(CourseFixtures.javaResponse(1L));
+    }
+
+    @Test
+    void createThrowsWhenTitleIsTaken() {
+        // Arrange
+        when(courseRepository.existsByTitle("Java F1")).thenReturn(true);
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.create(CourseFixtures.javaRequest()))
+                .isInstanceOf(CourseAlreadyExistsException.class)
+                .hasMessage("Course with title 'Java F1' already exists");
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
+    void updateCopiesRequestFieldsOntoExistingCourse() {
+        // Arrange
+        CourseRequest request = new CourseRequest("Java Advanced", "Streams", new BigDecimal("250.00"), 8);
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(courseRepository.existsByTitleAndIdNot("Java Advanced", 1L)).thenReturn(false);
+        when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        CourseResponse updated = courseCommandService.update(1L, request);
+
+        // Assert
+        ArgumentCaptor<Course> saved = ArgumentCaptor.forClass(Course.class);
+        verify(courseRepository).save(saved.capture());
+        assertThat(saved.getValue().getId()).isEqualTo(1L);
+        assertThat(saved.getValue().getTitle()).isEqualTo("Java Advanced");
+        assertThat(saved.getValue().getDescription()).isEqualTo("Streams");
+        assertThat(saved.getValue().getPrice()).isEqualByComparingTo("250.00");
+        assertThat(saved.getValue().getCapacity()).isEqualTo(8);
+        assertThat(updated.availableSeats()).isEqualTo(8);
+    }
+
+    @Test
+    void updateThrowsWhenCourseIsMissing() {
+        // Arrange
+        when(courseRepository.findById(99L)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.update(99L, CourseFixtures.javaRequest()))
+                .isInstanceOf(CourseNotFoundException.class)
+                .hasMessage("Course with id 99 was not found");
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
+    void updateThrowsWhenTitleBelongsToAnotherCourse() {
+        // Arrange
+        when(courseRepository.findById(2L)).thenReturn(Optional.of(CourseFixtures.spring(2L)));
+        when(courseRepository.existsByTitleAndIdNot("Java F1", 2L)).thenReturn(true);
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.update(2L, CourseFixtures.javaRequest()))
+                .isInstanceOf(CourseAlreadyExistsException.class);
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
+    void deleteRemovesExistingCourse() {
+        // Arrange
+        Course course = CourseFixtures.java(1L);
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
+
+        // Act
+        courseCommandService.delete(1L);
+
+        // Assert
+        verify(courseRepository).delete(course);
+    }
+
+    @Test
+    void deleteThrowsWhenCourseIsMissing() {
+        // Arrange
+        when(courseRepository.findById(99L)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.delete(99L))
+                .isInstanceOf(CourseNotFoundException.class);
+        verify(courseRepository, never()).delete(any(Course.class));
+    }
+}

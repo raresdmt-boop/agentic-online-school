@@ -1,0 +1,57 @@
+package ro.mycode.onlineschool.courses.controller;
+
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import ro.mycode.onlineschool.courses.dto.CourseRequest;
+import ro.mycode.onlineschool.courses.dto.CourseResponse;
+import ro.mycode.onlineschool.courses.service.CourseCommandService;
+import ro.mycode.onlineschool.courses.service.CourseQueryService;
+
+@RestController
+@RequestMapping("/api/courses")
+@RequiredArgsConstructor
+public class CourseController {
+
+    private final CourseQueryService courseQueryService;
+    private final CourseCommandService courseCommandService;
+
+    @GetMapping
+    public List<CourseResponse> findAll() {
+        return courseQueryService.findAll();
+    }
+
+    @GetMapping("/{id}")
+    public CourseResponse findById(@PathVariable Long id) {
+        return courseQueryService.findById(id);
+    }
+
+    @PostMapping
+    public ResponseEntity<CourseResponse> create(@Valid @RequestBody CourseRequest request) {
+        CourseResponse created = courseCommandService.create(request);
+        return ResponseEntity.created(URI.create("/api/courses/" + created.id())).body(created);
+    }
+
+    @PutMapping("/{id}")
+    public CourseResponse update(@PathVariable Long id, @Valid @RequestBody CourseRequest request) {
+        return courseCommandService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        courseCommandService.delete(id);
+    }
+}
