@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -16,6 +17,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
@@ -23,16 +26,19 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ro.mycode.onlineschool.courses.CourseFixtures;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
+import ro.mycode.onlineschool.courses.dto.CourseSearchRequest;
 import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.service.CourseCommandService;
 import ro.mycode.onlineschool.courses.service.CourseQueryService;
+import ro.mycode.onlineschool.system.PageResponse;
+import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 
 @WebMvcTest(CourseController.class)
 class CourseControllerTest {
 
     private static final String COURSE_JSON = """
-            {"title": "Java F1", "description": "Intro to Java", "price": 100, "capacity": 5}
+            {"title": "Java F1", "description": "Intro to Java", "price": 100, "capacity": 5, "teacherId": 1}
             """;
 
     @Autowired
@@ -45,27 +51,73 @@ class CourseControllerTest {
     private CourseCommandService courseCommandService;
 
     @Test
-    void findAllReturns200WithCourses() throws Exception {
+    void searchReturns200WithPageOfCourses() throws Exception {
         // Arrange
-        when(courseQueryService.findAll()).thenReturn(List.of(CourseFixtures.javaResponse(1L)));
+        when(courseQueryService.search(any(CourseSearchRequest.class)))
+                .thenReturn(new PageResponse<>(List.of(CourseFixtures.javaResponse(1L)), 0, 12, 1, 1));
 
         // Act + Assert
         mockMvc.perform(get("/api/courses"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].title").value("Java F1"))
-                .andExpect(jsonPath("$[0].availableSeats").value(5));
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Java F1"))
+                .andExpect(jsonPath("$.content[0].availableSeats").value(5))
+                .andExpect(jsonPath("$.content[0].teacher.fullName").value("Ana Pop"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(12))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
+        verify(courseQueryService).search(new CourseSearchRequest(null, null, 0, 12, "title", "asc"));
     }
 
     @Test
-    void findAllReturnsEmptyArrayWhenThereAreNoCourses() throws Exception {
+    void searchPassesAllParametersToTheService() throws Exception {
         // Arrange
-        when(courseQueryService.findAll()).thenReturn(List.of());
+        when(courseQueryService.search(any(CourseSearchRequest.class)))
+                .thenReturn(new PageResponse<>(List.of(), 2, 50, 0, 0));
 
         // Act + Assert
-        mockMvc.perform(get("/api/courses"))
+        mockMvc.perform(get("/api/courses")
+                        .param("teacherId", "3")
+                        .param("search", "java")
+                        .param("page", "2")
+                        .param("size", "50")
+                        .param("sort", "createdAt")
+                        .param("direction", "desc"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.content.length()").value(0));
+        verify(courseQueryService).search(new CourseSearchRequest(3L, "java", 2, 50, "createdAt", "desc"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "page, -1",
+            "page, abc",
+            "size, 0",
+            "size, 51",
+            "teacherId, abc",
+            "sort, capacity",
+            "direction, up"
+    })
+    void searchReturns400WhenParameterIsInvalid(String parameter, String value) throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/courses").param(parameter, value))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Request validation failed"))
+                .andExpect(jsonPath("$.errors." + parameter).exists());
+        verifyNoInteractions(courseQueryService);
+    }
+
+    @Test
+    void createReturns404WhenTeacherIsMissing() throws Exception {
+        // Arrange
+        when(courseCommandService.create(any(CourseRequest.class)))
+                .thenThrow(new TeacherNotFoundException(999999L));
+
+        // Act + Assert
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(COURSE_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Teacher with id 999999 was not found"));
     }
 
     @Test
@@ -146,7 +198,8 @@ class CourseControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.title").exists())
                 .andExpect(jsonPath("$.errors.price").exists())
-                .andExpect(jsonPath("$.errors.capacity").exists());
+                .andExpect(jsonPath("$.errors.capacity").exists())
+                .andExpect(jsonPath("$.errors.teacherId").exists());
         verify(courseCommandService, never()).create(any(CourseRequest.class));
     }
 

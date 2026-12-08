@@ -2,7 +2,6 @@ package ro.mycode.onlineschool.courses.controller;
 
 import jakarta.validation.Valid;
 import java.net.URI;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +16,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.dto.CourseResponse;
+import ro.mycode.onlineschool.courses.dto.CourseSearchRequest;
 import ro.mycode.onlineschool.courses.service.CourseCommandService;
 import ro.mycode.onlineschool.courses.service.CourseQueryService;
+import ro.mycode.onlineschool.system.PageResponse;
 
 @RestController
 @RequestMapping("/api/courses")
@@ -29,8 +30,8 @@ public class CourseController {
     private final CourseCommandService courseCommandService;
 
     @GetMapping
-    public List<CourseResponse> findAll() {
-        return courseQueryService.findAll();
+    public PageResponse<CourseResponse> search(@Valid CourseSearchRequest request) {
+        return courseQueryService.search(request);
     }
 
     @GetMapping("/{id}")

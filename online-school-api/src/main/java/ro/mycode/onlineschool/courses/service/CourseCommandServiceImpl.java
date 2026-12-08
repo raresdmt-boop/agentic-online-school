@@ -10,6 +10,9 @@ import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.mapper.CourseMapper;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
+import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
+import ro.mycode.onlineschool.teachers.model.Teacher;
+import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
 
 @Service
 @RequiredArgsConstructor
@@ -17,13 +20,15 @@ import ro.mycode.onlineschool.courses.repository.CourseRepository;
 public class CourseCommandServiceImpl implements CourseCommandService {
 
     private final CourseRepository courseRepository;
+    private final TeacherRepository teacherRepository;
 
     @Override
     public CourseResponse create(CourseRequest request) {
         if (courseRepository.existsByTitle(request.title())) {
             throw new CourseAlreadyExistsException(request.title());
         }
-        Course saved = courseRepository.save(CourseMapper.toEntity(request));
+        Teacher teacher = findTeacher(request.teacherId());
+        Course saved = courseRepository.save(CourseMapper.toEntity(request, teacher));
         return CourseMapper.toResponse(saved);
     }
 
@@ -34,7 +39,8 @@ public class CourseCommandServiceImpl implements CourseCommandService {
         if (courseRepository.existsByTitleAndIdNot(request.title(), id)) {
             throw new CourseAlreadyExistsException(request.title());
         }
-        CourseMapper.copyToEntity(request, course);
+        Teacher teacher = findTeacher(request.teacherId());
+        CourseMapper.copyToEntity(request, teacher, course);
         return CourseMapper.toResponse(courseRepository.save(course));
     }
 
@@ -43,5 +49,10 @@ public class CourseCommandServiceImpl implements CourseCommandService {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new CourseNotFoundException(id));
         courseRepository.delete(course);
+    }
+
+    private Teacher findTeacher(Long teacherId) {
+        return teacherRepository.findById(teacherId)
+                .orElseThrow(() -> new TeacherNotFoundException(teacherId));
     }
 }
