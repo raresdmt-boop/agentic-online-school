@@ -1,11 +1,12 @@
 package ro.mycode.onlineschool.courses.service;
 
-import java.util.List;
 import ro.mycode.onlineschool.courses.dto.CourseResponse;
+import ro.mycode.onlineschool.courses.dto.CourseSearchRequest;
+import ro.mycode.onlineschool.system.PageResponse;
 
 public interface CourseQueryService {
 
-    List<CourseResponse> findAll();
+    PageResponse<CourseResponse> search(CourseSearchRequest request);
 
     CourseResponse findById(Long id);
 }

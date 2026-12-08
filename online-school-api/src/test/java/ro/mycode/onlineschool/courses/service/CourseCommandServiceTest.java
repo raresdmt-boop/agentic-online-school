@@ -22,6 +22,9 @@ import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
+import ro.mycode.onlineschool.teachers.TeacherFixtures;
+import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
+import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
 
 @ExtendWith(MockitoExtension.class)
 class CourseCommandServiceTest {
@@ -29,13 +32,17 @@ class CourseCommandServiceTest {
     @Mock
     private CourseRepository courseRepository;
 
+    @Mock
+    private TeacherRepository teacherRepository;
+
     @InjectMocks
     private CourseCommandServiceImpl courseCommandService;
 
     @Test
-    void createSavesCourseWhenTitleIsFree() {
+    void createSavesCourseWithItsTeacher() {
         // Arrange
         when(courseRepository.existsByTitle("Java F1")).thenReturn(false);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
         when(courseRepository.save(any(Course.class))).thenReturn(CourseFixtures.java(1L));
 
         // Act
@@ -43,6 +50,9 @@ class CourseCommandServiceTest {
 
         // Assert
         assertThat(created).isEqualTo(CourseFixtures.javaResponse(1L));
+        ArgumentCaptor<Course> saved = ArgumentCaptor.forClass(Course.class);
+        verify(courseRepository).save(saved.capture());
+        assertThat(saved.getValue().getTeacher().getId()).isEqualTo(1L);
     }
 
     @Test
@@ -58,11 +68,25 @@ class CourseCommandServiceTest {
     }
 
     @Test
+    void createThrowsWhenTeacherIsMissing() {
+        // Arrange
+        when(courseRepository.existsByTitle("Java F1")).thenReturn(false);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.create(CourseFixtures.javaRequest()))
+                .isInstanceOf(TeacherNotFoundException.class)
+                .hasMessage("Teacher with id 1 was not found");
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
     void updateCopiesRequestFieldsOntoExistingCourse() {
         // Arrange
-        CourseRequest request = new CourseRequest("Java Advanced", "Streams", new BigDecimal("250.00"), 8);
+        CourseRequest request = new CourseRequest("Java Advanced", "Streams", new BigDecimal("250.00"), 8, 2L);
         when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
         when(courseRepository.existsByTitleAndIdNot("Java Advanced", 1L)).thenReturn(false);
+        when(teacherRepository.findById(2L)).thenReturn(Optional.of(TeacherFixtures.dan(2L)));
         when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
@@ -76,6 +100,7 @@ class CourseCommandServiceTest {
         assertThat(saved.getValue().getDescription()).isEqualTo("Streams");
         assertThat(saved.getValue().getPrice()).isEqualByComparingTo("250.00");
         assertThat(saved.getValue().getCapacity()).isEqualTo(8);
+        assertThat(saved.getValue().getTeacher().getId()).isEqualTo(2L);
         assertThat(updated.availableSeats()).isEqualTo(8);
     }
 
@@ -100,6 +125,21 @@ class CourseCommandServiceTest {
         // Act + Assert
         assertThatThrownBy(() -> courseCommandService.update(2L, CourseFixtures.javaRequest()))
                 .isInstanceOf(CourseAlreadyExistsException.class);
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
+    void updateThrowsWhenTeacherIsMissingAndLeavesCourseUnchanged() {
+        // Arrange
+        Course spring = CourseFixtures.spring(2L);
+        when(courseRepository.findById(2L)).thenReturn(Optional.of(spring));
+        when(courseRepository.existsByTitleAndIdNot("Java F1", 2L)).thenReturn(false);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.update(2L, CourseFixtures.javaRequest()))
+                .isInstanceOf(TeacherNotFoundException.class);
+        assertThat(spring.getTitle()).isEqualTo("Spring Boot");
         verify(courseRepository, never()).save(any(Course.class));
     }
 

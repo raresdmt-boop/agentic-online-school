@@ -12,5 +12,6 @@ public record CourseRequest(
         @NotBlank @Size(max = 120) String title,
         @Size(max = 2000) String description,
         @NotNull @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal price,
-        @NotNull @Min(1) Integer capacity) {
+        @NotNull @Min(1) Integer capacity,
+        @NotNull Long teacherId) {
 }
