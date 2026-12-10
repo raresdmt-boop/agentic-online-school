@@ -24,6 +24,7 @@ import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
+import ro.mycode.onlineschool.support.AuthSupport;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -33,6 +34,8 @@ class TeacherIT {
     private static final String ANA_JSON = """
             {"fullName": "Ana Pop", "email": "ana@school.test"}
             """;
+
+    private final AuthSupport auth = new AuthSupport();
 
     @Autowired
     private MockMvc mockMvc;
@@ -52,7 +55,7 @@ class TeacherIT {
     @Test
     void createStoresTeacherAndReturnsItsLocation() throws Exception {
         // Act
-        String location = mockMvc.perform(post("/api/teachers")
+        String location = mockMvc.perform(post("/api/teachers").header(HttpHeaders.AUTHORIZATION, adminBearer())
                         .contentType(MediaType.APPLICATION_JSON).content(ANA_JSON))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
@@ -70,7 +73,9 @@ class TeacherIT {
         saveTeacher("Ana Pop", "ANA@school.test");
 
         // Act + Assert
-        mockMvc.perform(post("/api/teachers").contentType(MediaType.APPLICATION_JSON).content(ANA_JSON))
+        mockMvc.perform(post("/api/teachers")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON).content(ANA_JSON))
                 .andExpect(status().isConflict())
                 .andExpect(header().doesNotExist(HttpHeaders.LOCATION));
         assertThat(teacherRepository.count()).isEqualTo(1);
@@ -98,7 +103,7 @@ class TeacherIT {
                 """;
 
         // Act
-        mockMvc.perform(put("/api/teachers/" + ana.getId())
+        mockMvc.perform(put("/api/teachers/" + ana.getId()).header(HttpHeaders.AUTHORIZATION, adminBearer())
                         .contentType(MediaType.APPLICATION_JSON).content(updateJson))
                 .andExpect(status().isOk());
 
@@ -118,7 +123,7 @@ class TeacherIT {
                 .build());
 
         // Act + Assert
-        mockMvc.perform(delete("/api/teachers/" + ana.getId()))
+        mockMvc.perform(delete("/api/teachers/" + ana.getId()).header(HttpHeaders.AUTHORIZATION, adminBearer()))
                 .andExpect(status().isConflict());
         assertThat(teacherRepository.existsById(ana.getId())).isTrue();
     }
@@ -129,9 +134,13 @@ class TeacherIT {
         Teacher ana = saveTeacher("Ana Pop", "ana@school.test");
 
         // Act + Assert
-        mockMvc.perform(delete("/api/teachers/" + ana.getId()))
+        mockMvc.perform(delete("/api/teachers/" + ana.getId()).header(HttpHeaders.AUTHORIZATION, adminBearer()))
                 .andExpect(status().isNoContent());
         assertThat(teacherRepository.count()).isZero();
+    }
+
+    private String adminBearer() {
+        return AuthSupport.bearer(auth.adminToken());
     }
 
     private Teacher saveTeacher(String fullName, String email) {
