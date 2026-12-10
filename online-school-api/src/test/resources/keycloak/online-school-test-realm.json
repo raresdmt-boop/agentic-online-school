@@ -1,0 +1,192 @@
+{
+  "realm": "online-school",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "verifyEmail": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "offline_access",
+        "description": "${role_offline-access}"
+      },
+      {
+        "name": "uma_authorization",
+        "description": "${role_uma_authorization}"
+      },
+      {
+        "name": "STUDENT",
+        "description": "Can enroll in courses"
+      },
+      {
+        "name": "TEACHER",
+        "description": "Can manage own courses and their enrollments"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Can manage courses and teachers and read all enrollments"
+      },
+      {
+        "name": "default-roles-online-school",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "offline_access",
+            "uma_authorization"
+          ],
+          "client": {
+            "account": [
+              "view-profile",
+              "manage-account"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-online-school",
+    "description": "${role_default-roles}",
+    "composite": true
+  },
+  "clients": [
+    {
+      "clientId": "online-school-client",
+      "name": "Online School web client",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5175/*",
+        "http://localhost:5176/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5175",
+        "http://localhost:5176"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5175/*##http://localhost:5176/*"
+      },
+      "fullScopeAllowed": true
+    },
+    {
+      "clientId": "online-school-cli",
+      "name": "Online School curl, Postman and tests",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "fullScopeAllowed": true
+    }
+  ],
+  "users": [
+    {
+      "username": "admin@school.test",
+      "email": "admin@school.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Admin",
+      "lastName": "School",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-password-123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "username": "prof@school.test",
+      "email": "prof@school.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Prof",
+      "lastName": "Unu",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-password-123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "TEACHER"
+      ]
+    },
+    {
+      "username": "prof2@school.test",
+      "email": "prof2@school.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Prof",
+      "lastName": "Doi",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-password-123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "TEACHER"
+      ]
+    },
+    {
+      "username": "student@school.test",
+      "email": "student@school.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Student",
+      "lastName": "Unu",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-password-123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "STUDENT"
+      ]
+    },
+    {
+      "username": "student2@school.test",
+      "email": "student2@school.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Student",
+      "lastName": "Doi",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-password-123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "STUDENT"
+      ]
+    }
+  ]
+}
