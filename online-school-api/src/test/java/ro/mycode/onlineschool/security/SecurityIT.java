@@ -321,6 +321,24 @@ class SecurityIT {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void registerRouteReturns404WithoutToken() throws Exception {
+        // Act + Assert
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void openingRegisterDoesNotExtendToOtherMethodsOrAuthPaths() throws Exception {
+        // Act + Assert (only POST on the exact path reaches routing; the rest stay protected)
+        mockMvc.perform(get("/api/auth/register"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
     // ---------- data ----------
 
     static Stream<String> publicRoutes() {
