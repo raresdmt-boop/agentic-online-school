@@ -41,6 +41,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/courses/**", "/api/teachers/**").permitAll()
+                        // POST /api/auth/register does not exist (FEATURES.md, F3a): it must answer 404 even
+                        // for anonymous callers, so the request has to reach routing instead of getting 401.
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
                                 "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**").permitAll()
