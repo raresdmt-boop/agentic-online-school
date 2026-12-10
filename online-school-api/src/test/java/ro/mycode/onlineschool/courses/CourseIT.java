@@ -24,6 +24,7 @@ import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
+import ro.mycode.onlineschool.support.AuthSupport;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -39,6 +40,8 @@ class CourseIT {
     @Autowired
     private TeacherRepository teacherRepository;
 
+    private final AuthSupport auth = new AuthSupport();
+
     private Teacher ana;
 
     @BeforeEach
@@ -51,7 +54,9 @@ class CourseIT {
     @Test
     void createPersistsCourseAndReturns201() throws Exception {
         // Act
-        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(javaJson(ana.getId())))
+        mockMvc.perform(post("/api/courses")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON).content(javaJson(ana.getId())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.availableSeats").value(5))
@@ -70,7 +75,7 @@ class CourseIT {
     @Test
     void createReturnsLocationOfTheStoredCourse() throws Exception {
         // Act
-        String location = mockMvc.perform(post("/api/courses")
+        String location = mockMvc.perform(post("/api/courses").header(HttpHeaders.AUTHORIZATION, adminBearer())
                         .contentType(MediaType.APPLICATION_JSON).content(javaJson(ana.getId())))
                 .andExpect(status().isCreated())
                 .andExpect(header().exists(HttpHeaders.LOCATION))
@@ -89,7 +94,9 @@ class CourseIT {
         saveCourse("Java F1", "100.00", ana);
 
         // Act + Assert
-        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(javaJson(ana.getId())))
+        mockMvc.perform(post("/api/courses")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON).content(javaJson(ana.getId())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Course with title 'Java F1' already exists"));
         assertThat(courseRepository.count()).isEqualTo(1);
@@ -98,7 +105,9 @@ class CourseIT {
     @Test
     void createReturns404WhenTeacherDoesNotExist() throws Exception {
         // Act + Assert
-        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(javaJson(999999L)))
+        mockMvc.perform(post("/api/courses")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON).content(javaJson(999999L)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Teacher with id 999999 was not found"));
         assertThat(courseRepository.count()).isZero();
@@ -184,7 +193,7 @@ class CourseIT {
                 """.formatted(dan.getId());
 
         // Act
-        mockMvc.perform(put("/api/courses/" + spring.getId())
+        mockMvc.perform(put("/api/courses/" + spring.getId()).header(HttpHeaders.AUTHORIZATION, adminBearer())
                         .contentType(MediaType.APPLICATION_JSON).content(updateJson))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.teacher.fullName").value("Dan Ilie"));
@@ -203,12 +212,16 @@ class CourseIT {
         Course spring = saveCourse("Spring Boot", "150.00", ana);
 
         // Act + Assert
-        mockMvc.perform(delete("/api/courses/" + spring.getId()))
+        mockMvc.perform(delete("/api/courses/" + spring.getId()).header(HttpHeaders.AUTHORIZATION, adminBearer()))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(delete("/api/courses/" + spring.getId()))
+        mockMvc.perform(delete("/api/courses/" + spring.getId()).header(HttpHeaders.AUTHORIZATION, adminBearer()))
                 .andExpect(status().isNotFound());
         assertThat(courseRepository.count()).isZero();
         assertThat(teacherRepository.count()).isEqualTo(1);
+    }
+
+    private String adminBearer() {
+        return AuthSupport.bearer(auth.adminToken());
     }
 
     private static String javaJson(Long teacherId) {

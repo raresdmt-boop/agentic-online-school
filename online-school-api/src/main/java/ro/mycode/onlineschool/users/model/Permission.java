@@ -1,0 +1,12 @@
+package ro.mycode.onlineschool.users.model;
+
+public enum Permission {
+    ENROLLMENT_CREATE,
+    ENROLLMENT_READ_OWN,
+    COURSE_WRITE_OWN,
+    ENROLLMENT_READ_TEACHING,
+    ENROLLMENT_COMPLETE_TEACHING,
+    COURSE_WRITE,
+    TEACHER_WRITE,
+    ENROLLMENT_READ_ALL
+}
