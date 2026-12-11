@@ -147,6 +147,71 @@ class TeachingAccessIT {
         assertThat(courseRepository.findById(999999L)).isEmpty();
     }
 
+    // ---------- PUT /api/courses/{id}: 409 and 400 for a teacher leave the database untouched ----------
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"Kotlin", "Spring Boot"})
+    void teacherUpdateWithATitleOfAnotherCourseGets409ProblemJsonAndChangesNothing(String takenTitle) throws Exception {
+        // Arrange (Kotlin belongs to prof3, Spring Boot is another course of prof)
+        List<String> before = snapshot();
+
+        // Act + Assert
+        mockMvc.perform(update(auth.teacherToken(), profJava.getId(), takenTitle, prof.getId()))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.detail").value("Course with title '" + takenTitle + "' already exists"));
+        assertThat(snapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void teacherKeepingTheOwnTitleIsNotAConflict() throws Exception {
+        // Act + Assert
+        mockMvc.perform(update(auth.teacherToken(), profJava.getId(), "Java Basics", prof.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Java Basics"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "{}",
+            "{\"title\":\"  \",\"description\":\"d\",\"price\":100,\"capacity\":5,\"teacherId\":%d}",
+            "{\"title\":\"T\",\"description\":\"d\",\"price\":-1,\"capacity\":5,\"teacherId\":%d}",
+            "{\"title\":\"T\",\"description\":\"d\",\"price\":100,\"capacity\":0,\"teacherId\":%d}",
+            "{\"title\":\"T\",\"description\":\"d\",\"price\":100,\"capacity\":5}",
+            "{\"title\":\"T\",\"description\":\"d\",\"price\":100,\"capacity\":5,\"teacherId\":%d"})
+    void teacherUpdateWithAnInvalidBodyGets400ProblemJsonAndChangesNothing(String template) throws Exception {
+        // Arrange
+        List<String> before = snapshot();
+        String json = template.contains("%d") ? template.formatted(prof.getId()) : template;
+
+        // Act + Assert
+        mockMvc.perform(put("/api/courses/" + profJava.getId())
+                        .header(HttpHeaders.AUTHORIZATION, AuthSupport.bearer(auth.teacherToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+        assertThat(snapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void teacherUpdateWithANonNumericIdGets400ProblemJsonAndChangesNothing() throws Exception {
+        // Arrange
+        List<String> before = snapshot();
+
+        // Act + Assert
+        mockMvc.perform(put("/api/courses/abc")
+                        .header(HttpHeaders.AUTHORIZATION, AuthSupport.bearer(auth.teacherToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("Whatever", prof.getId())))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+        assertThat(snapshot()).isEqualTo(before);
+    }
+
     // ---------- PUT /api/courses/{id}: success ----------
 
     @Test
