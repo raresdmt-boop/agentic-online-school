@@ -139,6 +139,28 @@ class TeacherIT {
         assertThat(teacherRepository.count()).isZero();
     }
 
+    @Test
+    void teacherCreatedWithUppercaseEmailIsLinkedToTheLowercaseEmailOfTheToken() throws Exception {
+        // Arrange
+        String location = mockMvc.perform(post("/api/teachers").header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\": \"Prof Trei\", \"email\": \"Prof3@School.Test\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+        long teacherId = Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
+        mockMvc.perform(post("/api/courses").header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\": \"Curs Trei\", \"description\": \"d\", \"price\": 100, "
+                                + "\"capacity\": 5, \"teacherId\": " + teacherId + "}"))
+                .andExpect(status().isCreated());
+
+        // Act + Assert
+        mockMvc.perform(get("/api/teaching/courses")
+                        .header(HttpHeaders.AUTHORIZATION, AuthSupport.bearer(auth.thirdTeacherToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
     private String adminBearer() {
         return AuthSupport.bearer(auth.adminToken());
     }

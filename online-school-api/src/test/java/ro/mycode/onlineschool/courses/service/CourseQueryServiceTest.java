@@ -3,6 +3,7 @@ package ro.mycode.onlineschool.courses.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,12 +28,19 @@ import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.system.PageResponse;
+import ro.mycode.onlineschool.courses.dto.TeachingCourseSearchRequest;
+import ro.mycode.onlineschool.teachers.TeacherFixtures;
+import ro.mycode.onlineschool.teachers.service.TeacherAccountCommandService;
+import ro.mycode.onlineschool.users.model.CurrentUser;
 
 @ExtendWith(MockitoExtension.class)
 class CourseQueryServiceTest {
 
     @Mock
     private CourseRepository courseRepository;
+
+    @Mock
+    private TeacherAccountCommandService teacherAccountCommandService;
 
     @InjectMocks
     private CourseQueryServiceImpl courseQueryService;
@@ -61,6 +69,45 @@ class CourseQueryServiceTest {
         assertThat(pageable.getValue().getPageSize()).isEqualTo(2);
         assertThat(pageable.getValue().getSort())
                 .containsExactly(Sort.Order.desc("price"), Sort.Order.asc("id"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchTeachingFiltersByTheTeacherOfTheAccountAndBuildsPageable() {
+        // Arrange
+        CurrentUser user = new CurrentUser("sub-ana", "ana@school.test", "Ana Pop");
+        when(teacherAccountCommandService.findOrLinkTeacher(user)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+        when(courseRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(CourseFixtures.java(1L)), PageRequest.of(0, 12), 1));
+
+        // Act
+        PageResponse<CourseResponse> result = courseQueryService.searchTeaching(user,
+                new TeachingCourseSearchRequest("java", null, null, "createdAt", "desc"));
+
+        // Assert
+        assertThat(result.content()).extracting(CourseResponse::title).containsExactly("Java F1");
+        assertThat(result.totalElements()).isEqualTo(1);
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(courseRepository).findAll(any(Specification.class), pageable.capture());
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(12);
+        assertThat(pageable.getValue().getSort())
+                .containsExactly(Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchTeachingReturnsAnEmptyPageWithoutQueryingCoursesWhenTheAccountHasNoRecord() {
+        // Arrange
+        CurrentUser user = new CurrentUser("sub-x", "x@school.test", "X");
+        when(teacherAccountCommandService.findOrLinkTeacher(user)).thenReturn(Optional.empty());
+
+        // Act
+        PageResponse<CourseResponse> result = courseQueryService.searchTeaching(user,
+                new TeachingCourseSearchRequest(null, 2, 5, "title", "asc"));
+
+        // Assert
+        assertThat(result).isEqualTo(new PageResponse<CourseResponse>(List.of(), 2, 5, 0, 0));
+        verify(courseRepository, never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
