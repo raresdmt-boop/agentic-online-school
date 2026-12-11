@@ -339,4 +339,42 @@ class EnrollmentIT {
             executor.shutdownNow();
         }
     }
+    @Test
+    void deletingACourseWithEnrollmentsGives409AndKeepsTheCourse() throws Exception {
+        // Arrange
+        Course java = course("Java F4", 5, "100.00");
+        enroll(student, java);
+
+        // Act + Assert
+        mockMvc.perform(as(auth.adminToken(), org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/courses/" + java.getId())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail")
+                        .value("Course with id " + java.getId() + " has enrollments and cannot be deleted"));
+        assertThat(courseRepository.existsById(java.getId())).isTrue();
+    }
+
+    @Test
+    void shrinkingTheCapacityBelowTheActiveEnrollmentsGives409AndKeepsTheCapacity() throws Exception {
+        // Arrange
+        Course java = course("Java F4", 3, "100.00");
+        enroll(student, java);
+        enroll(otherStudent, java);
+
+        // Act + Assert
+        mockMvc.perform(updateCapacity(java, 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Capacity 1 is below the 2 active enrollments of the course"));
+        assertThat(courseRepository.findById(java.getId()).orElseThrow().getCapacity()).isEqualTo(3);
+        mockMvc.perform(updateCapacity(java, 2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableSeats").value(0));
+    }
+
+    private MockHttpServletRequestBuilder updateCapacity(Course course, int capacity) {
+        return as(auth.adminToken(), put("/api/courses/" + course.getId()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"" + course.getTitle() + "\",\"description\":\"d\",\"price\":100,\"capacity\":"
+                        + capacity + ",\"teacherId\":" + prof.getId() + "}");
+    }
 }

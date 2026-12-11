@@ -16,6 +16,8 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     long countByCourseIdAndStatus(Long courseId, EnrollmentStatus status);
 
+    boolean existsByCourseId(Long courseId);
+
     boolean existsByStudentIdAndCourseIdAndStatus(String studentId, Long courseId, EnrollmentStatus status);
 
     @Query("select e.course.id as courseId, count(e) as total from Enrollment e "

@@ -35,6 +35,8 @@ import ro.mycode.onlineschool.courses.CourseFixtures;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.dto.CourseSearchRequest;
 import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
+import ro.mycode.onlineschool.courses.exceptions.CourseCapacityBelowEnrollmentsException;
+import ro.mycode.onlineschool.courses.exceptions.CourseHasEnrollmentsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.service.CourseCommandService;
 import ro.mycode.onlineschool.courses.service.CourseQueryService;
@@ -360,5 +362,29 @@ class CourseControllerTest {
         mockMvc.perform(delete("/api/courses/99"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Course with id 99 was not found"));
+    }
+    @Test
+    void updateReturns409WhenCapacityIsBelowTheActiveEnrollments() throws Exception {
+        // Arrange
+        when(courseCommandService.update(eq(2L), any(CourseRequest.class)))
+                .thenThrow(new CourseCapacityBelowEnrollmentsException(5, 7));
+
+        // Act + Assert
+        mockMvc.perform(put("/api/courses/2").principal(ADMIN).contentType(MediaType.APPLICATION_JSON).content(COURSE_JSON))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Capacity 5 is below the 7 active enrollments of the course"))
+                .andExpect(jsonPath("$.instance").value("/api/courses/2"));
+    }
+
+    @Test
+    void deleteReturns409WhenTheCourseHasEnrollments() throws Exception {
+        // Arrange
+        doThrow(new CourseHasEnrollmentsException(3L)).when(courseCommandService).delete(3L);
+
+        // Act + Assert
+        mockMvc.perform(delete("/api/courses/3"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Course with id 3 has enrollments and cannot be deleted"))
+                .andExpect(jsonPath("$.instance").value("/api/courses/3"));
     }
 }

@@ -20,6 +20,8 @@ import ro.mycode.onlineschool.courses.CourseFixtures;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.dto.CourseResponse;
 import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
+import ro.mycode.onlineschool.courses.exceptions.CourseCapacityBelowEnrollmentsException;
+import ro.mycode.onlineschool.courses.exceptions.CourseHasEnrollmentsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
@@ -96,7 +98,7 @@ class CourseCommandServiceTest {
     @Test
     void updateReturnsSeatsLeftAfterTheActiveEnrollments() {
         // Arrange
-        when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(courseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
         when(courseRepository.existsByTitleAndIdNot("Java F1", 1L)).thenReturn(false);
         when(teacherRepository.findById(1L)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
         when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -114,7 +116,7 @@ class CourseCommandServiceTest {
     void updateCopiesRequestFieldsOntoExistingCourse() {
         // Arrange
         CourseRequest request = new CourseRequest("Java Advanced", "Streams", new BigDecimal("250.00"), 8, 2L);
-        when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(courseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
         when(courseRepository.existsByTitleAndIdNot("Java Advanced", 1L)).thenReturn(false);
         when(teacherRepository.findById(2L)).thenReturn(Optional.of(TeacherFixtures.dan(2L)));
         when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -137,7 +139,7 @@ class CourseCommandServiceTest {
     @Test
     void updateThrowsWhenCourseIsMissing() {
         // Arrange
-        when(courseRepository.findById(99L)).thenReturn(Optional.empty());
+        when(courseRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         // Act + Assert
         assertThatThrownBy(() -> courseCommandService.update(99L, CourseFixtures.javaRequest()))
@@ -149,7 +151,7 @@ class CourseCommandServiceTest {
     @Test
     void updateThrowsWhenTitleBelongsToAnotherCourse() {
         // Arrange
-        when(courseRepository.findById(2L)).thenReturn(Optional.of(CourseFixtures.spring(2L)));
+        when(courseRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(CourseFixtures.spring(2L)));
         when(courseRepository.existsByTitleAndIdNot("Java F1", 2L)).thenReturn(true);
 
         // Act + Assert
@@ -162,7 +164,7 @@ class CourseCommandServiceTest {
     void updateThrowsWhenTeacherIsMissingAndLeavesCourseUnchanged() {
         // Arrange
         Course spring = CourseFixtures.spring(2L);
-        when(courseRepository.findById(2L)).thenReturn(Optional.of(spring));
+        when(courseRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(spring));
         when(courseRepository.existsByTitleAndIdNot("Java F1", 2L)).thenReturn(false);
         when(teacherRepository.findById(1L)).thenReturn(Optional.empty());
 
@@ -179,7 +181,7 @@ class CourseCommandServiceTest {
     void updateOwnSavesWhenTheCourseBelongsToTheCallingTeacher() {
         // Arrange
         CourseRequest request = new CourseRequest("Java Renamed", "d", new BigDecimal("90.00"), 6, 1L);
-        when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(courseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
         when(teacherAccountCommandService.findOrLinkTeacher(ANA_USER))
                 .thenReturn(Optional.of(TeacherFixtures.ana(1L)));
         when(courseRepository.existsByTitleAndIdNot("Java Renamed", 1L)).thenReturn(false);
@@ -197,7 +199,7 @@ class CourseCommandServiceTest {
     @Test
     void updateOwnThrowsNotFoundBeforeLookingAtTheTeacher() {
         // Arrange
-        when(courseRepository.findById(99L)).thenReturn(Optional.empty());
+        when(courseRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         // Act + Assert
         assertThatThrownBy(() -> courseCommandService.updateOwn(99L, CourseFixtures.javaRequest(), ANA_USER))
@@ -209,7 +211,7 @@ class CourseCommandServiceTest {
     @Test
     void updateOwnThrowsForbiddenWhenTheAccountHasNoTeacherRecord() {
         // Arrange
-        when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(courseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
         when(teacherAccountCommandService.findOrLinkTeacher(ANA_USER)).thenReturn(Optional.empty());
 
         // Act + Assert
@@ -223,7 +225,7 @@ class CourseCommandServiceTest {
     void updateOwnThrowsForbiddenWhenTheCourseBelongsToAnotherTeacher() {
         // Arrange
         Course spring = CourseFixtures.spring(2L);
-        when(courseRepository.findById(2L)).thenReturn(Optional.of(spring));
+        when(courseRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(spring));
         when(teacherAccountCommandService.findOrLinkTeacher(ANA_USER))
                 .thenReturn(Optional.of(TeacherFixtures.ana(1L)));
 
@@ -239,7 +241,7 @@ class CourseCommandServiceTest {
         // Arrange
         Course java = CourseFixtures.java(1L);
         CourseRequest request = new CourseRequest("Java F1", "d", new BigDecimal("100.00"), 5, 2L);
-        when(courseRepository.findById(1L)).thenReturn(Optional.of(java));
+        when(courseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(java));
         when(teacherAccountCommandService.findOrLinkTeacher(ANA_USER))
                 .thenReturn(Optional.of(TeacherFixtures.ana(1L)));
 
@@ -255,7 +257,7 @@ class CourseCommandServiceTest {
     void deleteRemovesExistingCourse() {
         // Arrange
         Course course = CourseFixtures.java(1L);
-        when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
+        when(courseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(course));
 
         // Act
         courseCommandService.delete(1L);
@@ -267,11 +269,55 @@ class CourseCommandServiceTest {
     @Test
     void deleteThrowsWhenCourseIsMissing() {
         // Arrange
-        when(courseRepository.findById(99L)).thenReturn(Optional.empty());
+        when(courseRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         // Act + Assert
         assertThatThrownBy(() -> courseCommandService.delete(99L))
                 .isInstanceOf(CourseNotFoundException.class);
+        verify(courseRepository, never()).delete(any(Course.class));
+    }
+    @Test
+    void updateThrowsWhenCapacityIsBelowTheActiveEnrollmentsAndSavesNothing() {
+        // Arrange
+        CourseRequest request = new CourseRequest("Java F1", "Intro to Java", new BigDecimal("100.00"), 2, 1L);
+        when(courseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+        when(enrollmentRepository.countByCourseIdAndStatus(1L, EnrollmentStatus.ACTIVE)).thenReturn(3L);
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.update(1L, request))
+                .isInstanceOf(CourseCapacityBelowEnrollmentsException.class)
+                .hasMessage("Capacity 2 is below the 3 active enrollments of the course");
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
+    void updateAllowsACapacityEqualToTheActiveEnrollments() {
+        // Arrange
+        CourseRequest request = new CourseRequest("Java F1", "Intro to Java", new BigDecimal("100.00"), 3, 1L);
+        when(courseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+        when(enrollmentRepository.countByCourseIdAndStatus(1L, EnrollmentStatus.ACTIVE)).thenReturn(3L);
+        when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        CourseResponse updated = courseCommandService.update(1L, request);
+
+        // Assert
+        assertThat(updated.capacity()).isEqualTo(3);
+        assertThat(updated.availableSeats()).isZero();
+    }
+
+    @Test
+    void deleteThrowsWhenTheCourseHasEnrollmentsAndDeletesNothing() {
+        // Arrange
+        when(courseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(enrollmentRepository.existsByCourseId(1L)).thenReturn(true);
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.delete(1L))
+                .isInstanceOf(CourseHasEnrollmentsException.class)
+                .hasMessage("Course with id 1 has enrollments and cannot be deleted");
         verify(courseRepository, never()).delete(any(Course.class));
     }
 }

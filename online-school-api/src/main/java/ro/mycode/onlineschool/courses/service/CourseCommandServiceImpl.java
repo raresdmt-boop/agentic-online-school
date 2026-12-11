@@ -6,6 +6,8 @@ import org.springframework.transaction.annotation.Transactional;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.dto.CourseResponse;
 import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
+import ro.mycode.onlineschool.courses.exceptions.CourseCapacityBelowEnrollmentsException;
+import ro.mycode.onlineschool.courses.exceptions.CourseHasEnrollmentsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotOwnedException;
 import ro.mycode.onlineschool.courses.exceptions.CourseTeacherChangeNotAllowedException;
@@ -42,21 +44,13 @@ public class CourseCommandServiceImpl implements CourseCommandService {
 
     @Override
     public CourseResponse update(Long id, CourseRequest request) {
-        Course course = courseRepository.findById(id)
-                .orElseThrow(() -> new CourseNotFoundException(id));
-        if (courseRepository.existsByTitleAndIdNot(request.title(), id)) {
-            throw new CourseAlreadyExistsException(request.title());
-        }
-        Teacher teacher = findTeacher(request.teacherId());
-        CourseMapper.copyToEntity(request, teacher, course);
-        Course saved = courseRepository.save(course);
-        return CourseMapper.toResponse(saved, activeEnrollments(saved));
+        Course course = lockCourse(id);
+        return apply(course, request);
     }
 
     @Override
     public CourseResponse updateOwn(Long id, CourseRequest request, CurrentUser user) {
-        Course course = courseRepository.findById(id)
-                .orElseThrow(() -> new CourseNotFoundException(id));
+        Course course = lockCourse(id);
         Teacher own = teacherAccountCommandService.findOrLinkTeacher(user)
                 .orElseThrow(CourseNotOwnedException::new);
         if (!own.getId().equals(course.getTeacher().getId())) {
@@ -65,14 +59,36 @@ public class CourseCommandServiceImpl implements CourseCommandService {
         if (!own.getId().equals(request.teacherId())) {
             throw new CourseTeacherChangeNotAllowedException();
         }
-        return update(id, request);
+        return apply(course, request);
     }
 
     @Override
     public void delete(Long id) {
-        Course course = courseRepository.findById(id)
-                .orElseThrow(() -> new CourseNotFoundException(id));
+        Course course = lockCourse(id);
+        if (enrollmentRepository.existsByCourseId(id)) {
+            throw new CourseHasEnrollmentsException(id);
+        }
         courseRepository.delete(course);
+    }
+
+    private Course lockCourse(Long id) {
+        return courseRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new CourseNotFoundException(id));
+    }
+
+    private CourseResponse apply(Course course, CourseRequest request) {
+        Long id = course.getId();
+        if (courseRepository.existsByTitleAndIdNot(request.title(), id)) {
+            throw new CourseAlreadyExistsException(request.title());
+        }
+        Teacher teacher = findTeacher(request.teacherId());
+        long active = activeEnrollments(course);
+        if (request.capacity() < active) {
+            throw new CourseCapacityBelowEnrollmentsException(request.capacity(), active);
+        }
+        CourseMapper.copyToEntity(request, teacher, course);
+        Course saved = courseRepository.save(course);
+        return CourseMapper.toResponse(saved, active);
     }
 
     private long activeEnrollments(Course course) {
