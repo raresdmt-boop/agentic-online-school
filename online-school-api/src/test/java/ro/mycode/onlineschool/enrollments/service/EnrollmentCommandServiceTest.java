@@ -31,6 +31,9 @@ import ro.mycode.onlineschool.enrollments.exceptions.EnrollmentNotFoundException
 import ro.mycode.onlineschool.enrollments.model.Enrollment;
 import ro.mycode.onlineschool.enrollments.model.EnrollmentStatus;
 import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
+import ro.mycode.onlineschool.teachers.TeacherFixtures;
+import ro.mycode.onlineschool.teachers.service.TeacherAccountCommandService;
+import ro.mycode.onlineschool.users.model.CurrentUser;
 
 @ExtendWith(MockitoExtension.class)
 class EnrollmentCommandServiceTest {
@@ -40,6 +43,9 @@ class EnrollmentCommandServiceTest {
 
     @Mock
     private CourseRepository courseRepository;
+
+    @Mock
+    private TeacherAccountCommandService teacherAccountCommandService;
 
     @InjectMocks
     private EnrollmentCommandServiceImpl service;
@@ -201,6 +207,92 @@ class EnrollmentCommandServiceTest {
 
             // Act + Assert
             assertThatThrownBy(() -> service.cancel(EnrollmentFixtures.STUDENT, 7L))
+                    .isInstanceOf(EnrollmentNotActiveException.class)
+                    .hasMessage("Enrollment 7 is CANCELLED, only an ACTIVE enrollment can change status");
+            verify(enrollmentRepository, never()).save(any(Enrollment.class));
+        }
+    }
+    @Nested
+    class Complete {
+
+        private final CurrentUser ana = new CurrentUser("sub-ana", "ana@school.test", "Ana Pop");
+
+        @Test
+        void turnsAnActiveEnrollmentInTheTeachersCourseIntoCompleted() {
+            // Arrange
+            when(teacherAccountCommandService.findOrLinkTeacher(ana)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+            when(enrollmentRepository.findByIdForUpdate(7L))
+                    .thenReturn(Optional.of(EnrollmentFixtures.enrollment(7L, EnrollmentStatus.ACTIVE)));
+            when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            EnrollmentResponse response = service.complete(ana, 7L);
+
+            // Assert
+            assertThat(response.status()).isEqualTo(EnrollmentStatus.COMPLETED);
+            verify(enrollmentRepository).save(any(Enrollment.class));
+        }
+
+        @Test
+        void throwsNotFoundWhenTheAccountHasNoTeacherRecord() {
+            // Arrange
+            when(teacherAccountCommandService.findOrLinkTeacher(ana)).thenReturn(Optional.empty());
+
+            // Act + Assert
+            assertThatThrownBy(() -> service.complete(ana, 7L))
+                    .isInstanceOf(EnrollmentNotFoundException.class)
+                    .hasMessage("Enrollment with id 7 was not found");
+            verify(enrollmentRepository, never()).save(any(Enrollment.class));
+        }
+
+        @Test
+        void throwsNotFoundWhenTheEnrollmentIsInACourseOfAnotherTeacher() {
+            // Arrange
+            when(teacherAccountCommandService.findOrLinkTeacher(ana)).thenReturn(Optional.of(TeacherFixtures.dan(2L)));
+            Enrollment enrollment = EnrollmentFixtures.enrollment(7L, EnrollmentStatus.ACTIVE);
+            when(enrollmentRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(enrollment));
+
+            // Act + Assert
+            assertThatThrownBy(() -> service.complete(ana, 7L))
+                    .isInstanceOf(EnrollmentNotFoundException.class);
+            assertThat(enrollment.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+            verify(enrollmentRepository, never()).save(any(Enrollment.class));
+        }
+
+        @Test
+        void throwsNotFoundForAMissingEnrollment() {
+            // Arrange
+            when(teacherAccountCommandService.findOrLinkTeacher(ana)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+            when(enrollmentRepository.findByIdForUpdate(7L)).thenReturn(Optional.empty());
+
+            // Act + Assert
+            assertThatThrownBy(() -> service.complete(ana, 7L)).isInstanceOf(EnrollmentNotFoundException.class);
+            verify(enrollmentRepository, never()).save(any(Enrollment.class));
+        }
+
+        @Test
+        void throwsConflictForACompletedEnrollmentAndSavesNothing() {
+            // Arrange
+            when(teacherAccountCommandService.findOrLinkTeacher(ana)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+            when(enrollmentRepository.findByIdForUpdate(7L))
+                    .thenReturn(Optional.of(EnrollmentFixtures.enrollment(7L, EnrollmentStatus.COMPLETED)));
+
+            // Act + Assert
+            assertThatThrownBy(() -> service.complete(ana, 7L))
+                    .isInstanceOf(EnrollmentNotActiveException.class)
+                    .hasMessage("Enrollment 7 is COMPLETED, only an ACTIVE enrollment can change status");
+            verify(enrollmentRepository, never()).save(any(Enrollment.class));
+        }
+
+        @Test
+        void throwsConflictForACancelledEnrollmentAndSavesNothing() {
+            // Arrange
+            when(teacherAccountCommandService.findOrLinkTeacher(ana)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+            when(enrollmentRepository.findByIdForUpdate(7L))
+                    .thenReturn(Optional.of(EnrollmentFixtures.enrollment(7L, EnrollmentStatus.CANCELLED)));
+
+            // Act + Assert
+            assertThatThrownBy(() -> service.complete(ana, 7L))
                     .isInstanceOf(EnrollmentNotActiveException.class)
                     .hasMessage("Enrollment 7 is CANCELLED, only an ACTIVE enrollment can change status");
             verify(enrollmentRepository, never()).save(any(Enrollment.class));

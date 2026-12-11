@@ -8,4 +8,6 @@ public interface EnrollmentCommandService {
     EnrollmentResponse enroll(CurrentUser student, Long courseId);
 
     EnrollmentResponse cancel(CurrentUser student, Long enrollmentId);
+
+    EnrollmentResponse complete(CurrentUser teacher, Long enrollmentId);
 }

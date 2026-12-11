@@ -14,6 +14,8 @@ import ro.mycode.onlineschool.enrollments.mapper.EnrollmentMapper;
 import ro.mycode.onlineschool.enrollments.model.Enrollment;
 import ro.mycode.onlineschool.enrollments.model.EnrollmentStatus;
 import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
+import ro.mycode.onlineschool.teachers.model.Teacher;
+import ro.mycode.onlineschool.teachers.service.TeacherAccountCommandService;
 import ro.mycode.onlineschool.users.model.CurrentUser;
 
 @Service
@@ -23,6 +25,7 @@ public class EnrollmentCommandServiceImpl implements EnrollmentCommandService {
 
     private final EnrollmentRepository enrollmentRepository;
     private final CourseRepository courseRepository;
+    private final TeacherAccountCommandService teacherAccountCommandService;
 
     @Override
     public EnrollmentResponse enroll(CurrentUser student, Long courseId) {
@@ -45,6 +48,18 @@ public class EnrollmentCommandServiceImpl implements EnrollmentCommandService {
         Enrollment enrollment = enrollmentRepository.findByIdAndStudentIdForUpdate(enrollmentId, student.id())
                 .orElseThrow(() -> new EnrollmentNotFoundException(enrollmentId));
         EnrollmentTransitions.cancel(enrollment);
+        return EnrollmentMapper.toResponse(enrollmentRepository.save(enrollment));
+    }
+
+    @Override
+    public EnrollmentResponse complete(CurrentUser teacher, Long enrollmentId) {
+        Long teacherId = teacherAccountCommandService.findOrLinkTeacher(teacher)
+                .map(Teacher::getId)
+                .orElseThrow(() -> new EnrollmentNotFoundException(enrollmentId));
+        Enrollment enrollment = enrollmentRepository.findByIdForUpdate(enrollmentId)
+                .filter(found -> teacherId.equals(found.getCourse().getTeacher().getId()))
+                .orElseThrow(() -> new EnrollmentNotFoundException(enrollmentId));
+        EnrollmentTransitions.complete(enrollment);
         return EnrollmentMapper.toResponse(enrollmentRepository.save(enrollment));
     }
 }
