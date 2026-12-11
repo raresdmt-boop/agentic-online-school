@@ -1,6 +1,7 @@
 package ro.mycode.onlineschool.enrollments.service;
 
 import java.util.List;
+import ro.mycode.onlineschool.enrollments.dto.AdminEnrollmentSearchRequest;
 import ro.mycode.onlineschool.enrollments.dto.EnrollmentResponse;
 import ro.mycode.onlineschool.enrollments.dto.TeachingEnrollmentSearchRequest;
 import ro.mycode.onlineschool.system.PageResponse;
@@ -13,4 +14,6 @@ public interface EnrollmentQueryService {
     EnrollmentResponse findMineById(CurrentUser student, Long enrollmentId);
 
     PageResponse<EnrollmentResponse> searchTeaching(CurrentUser teacher, TeachingEnrollmentSearchRequest request);
+
+    PageResponse<EnrollmentResponse> searchAll(AdminEnrollmentSearchRequest request);
 }

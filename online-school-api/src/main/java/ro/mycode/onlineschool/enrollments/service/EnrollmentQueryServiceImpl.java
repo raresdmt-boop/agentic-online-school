@@ -9,6 +9,7 @@ import org.springframework.data.jpa.domain.Specification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ro.mycode.onlineschool.enrollments.dto.AdminEnrollmentSearchRequest;
 import ro.mycode.onlineschool.enrollments.dto.EnrollmentResponse;
 import ro.mycode.onlineschool.enrollments.dto.TeachingEnrollmentSearchRequest;
 import ro.mycode.onlineschool.enrollments.exceptions.EnrollmentNotFoundException;
@@ -53,6 +54,12 @@ public class EnrollmentQueryServiceImpl implements EnrollmentQueryService {
                         .and(EnrollmentSpecifications.hasCourse(request.courseId()))
                         .and(EnrollmentSpecifications.hasStatus(request.status())), request.page(), request.size()))
                 .orElseGet(() -> new PageResponse<>(List.of(), request.page(), request.size(), 0, 0));
+    }
+
+    @Override
+    public PageResponse<EnrollmentResponse> searchAll(AdminEnrollmentSearchRequest request) {
+        return page(Specification.where(EnrollmentSpecifications.hasStatus(request.status())), request.page(),
+                request.size());
     }
 
     private PageResponse<EnrollmentResponse> page(Specification<Enrollment> specification, int page, int size) {

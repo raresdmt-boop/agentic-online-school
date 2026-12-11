@@ -21,6 +21,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ro.mycode.onlineschool.enrollments.EnrollmentFixtures;
+import ro.mycode.onlineschool.enrollments.dto.AdminEnrollmentSearchRequest;
 import ro.mycode.onlineschool.enrollments.dto.EnrollmentResponse;
 import ro.mycode.onlineschool.enrollments.dto.TeachingEnrollmentSearchRequest;
 import ro.mycode.onlineschool.enrollments.exceptions.EnrollmentNotFoundException;
@@ -130,5 +131,26 @@ class EnrollmentQueryServiceTest {
         // Assert
         assertThat(result).isEqualTo(new PageResponse<EnrollmentResponse>(List.of(), 2, 5, 0, 0));
         verify(enrollmentRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchAllPagesEveryEnrollmentNewestFirst() {
+        // Arrange
+        when(enrollmentRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(
+                List.of(EnrollmentFixtures.enrollment(9L, EnrollmentStatus.COMPLETED)), PageRequest.of(0, 12), 1));
+
+        // Act
+        PageResponse<EnrollmentResponse> result = service.searchAll(
+                new AdminEnrollmentSearchRequest(EnrollmentStatus.COMPLETED, null, null));
+
+        // Assert
+        assertThat(result.content()).extracting(EnrollmentResponse::id).containsExactly(9L);
+        assertThat(result.totalElements()).isEqualTo(1);
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(enrollmentRepository).findAll(any(Specification.class), pageable.capture());
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(12);
+        assertThat(pageable.getValue().getSort())
+                .containsExactly(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+        verify(teacherAccountCommandService, never()).findOrLinkTeacher(any());
     }
 }
