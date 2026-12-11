@@ -11,6 +11,7 @@ public final class AuthSupport {
     public static final String ADMIN_EMAIL = "admin@school.test";
     public static final String TEACHER_EMAIL = "prof@school.test";
     public static final String OTHER_TEACHER_EMAIL = "prof2@school.test";
+    public static final String THIRD_TEACHER_EMAIL = "prof3@school.test";
     public static final String STUDENT_EMAIL = "student@school.test";
     public static final String OTHER_STUDENT_EMAIL = "student2@school.test";
     public static final String PASSWORD = "test-password-123";
@@ -25,6 +26,10 @@ public final class AuthSupport {
 
     public String otherTeacherToken() {
         return token(OTHER_TEACHER_EMAIL, PASSWORD);
+    }
+
+    public String thirdTeacherToken() {
+        return token(THIRD_TEACHER_EMAIL, PASSWORD);
     }
 
     public String studentToken() {

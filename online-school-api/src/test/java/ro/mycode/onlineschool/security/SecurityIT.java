@@ -349,7 +349,9 @@ class SecurityIT {
         List<String> callers = List.of(AuthSupport.STUDENT_EMAIL, AuthSupport.OTHER_STUDENT_EMAIL,
                 AuthSupport.TEACHER_EMAIL, AuthSupport.OTHER_TEACHER_EMAIL);
         return Stream.of(Write.values())
-                .flatMap(write -> callers.stream().map(email -> Arguments.of(write, email)));
+                .flatMap(write -> callers.stream()
+                        .filter(email -> write != Write.COURSE_PUT || !email.startsWith("prof"))
+                        .map(email -> Arguments.of(write, email)));
     }
 
     static Stream<Arguments> meCallers() {

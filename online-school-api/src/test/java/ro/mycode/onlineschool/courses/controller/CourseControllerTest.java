@@ -16,6 +16,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import ro.mycode.onlineschool.courses.exceptions.CourseNotOwnedException;
+import ro.mycode.onlineschool.courses.exceptions.CourseTeacherChangeNotAllowedException;
+import ro.mycode.onlineschool.users.model.CurrentUser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -43,8 +49,17 @@ class CourseControllerTest {
             {"title": "Java F1", "description": "Intro to Java", "price": 100, "capacity": 5, "teacherId": 1}
             """;
 
+    private static final JwtAuthenticationToken ADMIN = token("sub-admin", "COURSE_WRITE");
+    private static final JwtAuthenticationToken TEACHER = token("sub-ana", "COURSE_WRITE_OWN");
+
     @Autowired
     private MockMvc mockMvc;
+
+    private static JwtAuthenticationToken token(String subject, String authority) {
+        Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject(subject)
+                .claim("email", subject + "@school.test").claim("name", subject).build();
+        return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority(authority)));
+    }
 
     @MockitoBean
     private CourseQueryService courseQueryService;
@@ -235,7 +250,7 @@ class CourseControllerTest {
                 .thenReturn(CourseFixtures.javaResponse(1L));
 
         // Act + Assert
-        mockMvc.perform(put("/api/courses/1").contentType(MediaType.APPLICATION_JSON).content(COURSE_JSON))
+        mockMvc.perform(put("/api/courses/1").principal(ADMIN).contentType(MediaType.APPLICATION_JSON).content(COURSE_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Java F1"));
     }
@@ -247,7 +262,7 @@ class CourseControllerTest {
                 .thenThrow(new CourseNotFoundException(99L));
 
         // Act + Assert
-        mockMvc.perform(put("/api/courses/99").contentType(MediaType.APPLICATION_JSON).content(COURSE_JSON))
+        mockMvc.perform(put("/api/courses/99").principal(ADMIN).contentType(MediaType.APPLICATION_JSON).content(COURSE_JSON))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Course with id 99 was not found"));
     }
@@ -259,15 +274,70 @@ class CourseControllerTest {
                 .thenThrow(new CourseAlreadyExistsException("Java F1"));
 
         // Act + Assert
-        mockMvc.perform(put("/api/courses/2").contentType(MediaType.APPLICATION_JSON).content(COURSE_JSON))
+        mockMvc.perform(put("/api/courses/2").principal(ADMIN).contentType(MediaType.APPLICATION_JSON).content(COURSE_JSON))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Course with title 'Java F1' already exists"));
     }
 
     @Test
+    void updateByTeacherGoesThroughTheOwnerRuleWithTheTokenUser() throws Exception {
+        // Arrange
+        CurrentUser expected = new CurrentUser("sub-ana", "sub-ana@school.test", "sub-ana");
+        when(courseCommandService.updateOwn(eq(1L), any(CourseRequest.class), eq(expected)))
+                .thenReturn(CourseFixtures.javaResponse(1L));
+
+        // Act + Assert
+        mockMvc.perform(put("/api/courses/1").principal(TEACHER).contentType(MediaType.APPLICATION_JSON)
+                        .content(COURSE_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Java F1"));
+        verify(courseCommandService, never()).update(eq(1L), any(CourseRequest.class));
+    }
+
+    @Test
+    void updateByAdminDoesNotUseTheOwnerRule() throws Exception {
+        // Arrange
+        when(courseCommandService.update(eq(1L), any(CourseRequest.class)))
+                .thenReturn(CourseFixtures.javaResponse(1L));
+
+        // Act + Assert
+        mockMvc.perform(put("/api/courses/1").principal(ADMIN).contentType(MediaType.APPLICATION_JSON)
+                        .content(COURSE_JSON))
+                .andExpect(status().isOk());
+        verify(courseCommandService, never()).updateOwn(any(), any(), any());
+    }
+
+    @Test
+    void updateReturns403WhenTheCourseIsNotTheTeachers() throws Exception {
+        // Arrange
+        when(courseCommandService.updateOwn(eq(2L), any(CourseRequest.class), any(CurrentUser.class)))
+                .thenThrow(new CourseNotOwnedException());
+
+        // Act + Assert
+        mockMvc.perform(put("/api/courses/2").principal(TEACHER).contentType(MediaType.APPLICATION_JSON)
+                        .content(COURSE_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.detail").value("You can only modify your own courses"));
+    }
+
+    @Test
+    void updateReturns403WhenTheTeacherTriesToChangeTheTeacher() throws Exception {
+        // Arrange
+        when(courseCommandService.updateOwn(eq(1L), any(CourseRequest.class), any(CurrentUser.class)))
+                .thenThrow(new CourseTeacherChangeNotAllowedException());
+
+        // Act + Assert
+        mockMvc.perform(put("/api/courses/1").principal(TEACHER).contentType(MediaType.APPLICATION_JSON)
+                        .content(COURSE_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("A teacher cannot change the teacher of a course"));
+    }
+
+    @Test
     void updateReturns400WhenBodyIsInvalid() throws Exception {
         // Act + Assert
-        mockMvc.perform(put("/api/courses/1").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mockMvc.perform(put("/api/courses/1").principal(ADMIN).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.title").exists());
         verify(courseCommandService, never()).update(eq(1L), any(CourseRequest.class));

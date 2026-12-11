@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -25,6 +26,10 @@ import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.teachers.TeacherFixtures;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
+import ro.mycode.onlineschool.teachers.service.TeacherAccountCommandService;
+import ro.mycode.onlineschool.users.model.CurrentUser;
+import ro.mycode.onlineschool.courses.exceptions.CourseNotOwnedException;
+import ro.mycode.onlineschool.courses.exceptions.CourseTeacherChangeNotAllowedException;
 
 @ExtendWith(MockitoExtension.class)
 class CourseCommandServiceTest {
@@ -34,6 +39,9 @@ class CourseCommandServiceTest {
 
     @Mock
     private TeacherRepository teacherRepository;
+
+    @Mock
+    private TeacherAccountCommandService teacherAccountCommandService;
 
     @InjectMocks
     private CourseCommandServiceImpl courseCommandService;
@@ -140,6 +148,84 @@ class CourseCommandServiceTest {
         assertThatThrownBy(() -> courseCommandService.update(2L, CourseFixtures.javaRequest()))
                 .isInstanceOf(TeacherNotFoundException.class);
         assertThat(spring.getTitle()).isEqualTo("Spring Boot");
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    private static final CurrentUser ANA_USER = new CurrentUser("sub-ana", "ana@school.test", "Ana Pop");
+
+    @Test
+    void updateOwnSavesWhenTheCourseBelongsToTheCallingTeacher() {
+        // Arrange
+        CourseRequest request = new CourseRequest("Java Renamed", "d", new BigDecimal("90.00"), 6, 1L);
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(teacherAccountCommandService.findOrLinkTeacher(ANA_USER))
+                .thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+        when(courseRepository.existsByTitleAndIdNot("Java Renamed", 1L)).thenReturn(false);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+        when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        CourseResponse updated = courseCommandService.updateOwn(1L, request, ANA_USER);
+
+        // Assert
+        assertThat(updated.title()).isEqualTo("Java Renamed");
+        verify(courseRepository).save(any(Course.class));
+    }
+
+    @Test
+    void updateOwnThrowsNotFoundBeforeLookingAtTheTeacher() {
+        // Arrange
+        when(courseRepository.findById(99L)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.updateOwn(99L, CourseFixtures.javaRequest(), ANA_USER))
+                .isInstanceOf(CourseNotFoundException.class);
+        verifyNoInteractions(teacherAccountCommandService);
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
+    void updateOwnThrowsForbiddenWhenTheAccountHasNoTeacherRecord() {
+        // Arrange
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(teacherAccountCommandService.findOrLinkTeacher(ANA_USER)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.updateOwn(1L, CourseFixtures.javaRequest(), ANA_USER))
+                .isInstanceOf(CourseNotOwnedException.class)
+                .hasMessage("You can only modify your own courses");
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
+    void updateOwnThrowsForbiddenWhenTheCourseBelongsToAnotherTeacher() {
+        // Arrange
+        Course spring = CourseFixtures.spring(2L);
+        when(courseRepository.findById(2L)).thenReturn(Optional.of(spring));
+        when(teacherAccountCommandService.findOrLinkTeacher(ANA_USER))
+                .thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.updateOwn(2L, CourseFixtures.javaRequest(), ANA_USER))
+                .isInstanceOf(CourseNotOwnedException.class);
+        assertThat(spring.getTitle()).isEqualTo("Spring Boot");
+        verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
+    void updateOwnThrowsForbiddenWhenTheRequestChangesTheTeacher() {
+        // Arrange
+        Course java = CourseFixtures.java(1L);
+        CourseRequest request = new CourseRequest("Java F1", "d", new BigDecimal("100.00"), 5, 2L);
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(java));
+        when(teacherAccountCommandService.findOrLinkTeacher(ANA_USER))
+                .thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.updateOwn(1L, request, ANA_USER))
+                .isInstanceOf(CourseTeacherChangeNotAllowedException.class)
+                .hasMessage("A teacher cannot change the teacher of a course");
+        assertThat(java.getTeacher().getId()).isEqualTo(1L);
         verify(courseRepository, never()).save(any(Course.class));
     }
 

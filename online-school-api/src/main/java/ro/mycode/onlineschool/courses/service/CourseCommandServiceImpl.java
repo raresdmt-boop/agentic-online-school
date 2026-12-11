@@ -7,12 +7,16 @@ import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.dto.CourseResponse;
 import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
+import ro.mycode.onlineschool.courses.exceptions.CourseNotOwnedException;
+import ro.mycode.onlineschool.courses.exceptions.CourseTeacherChangeNotAllowedException;
 import ro.mycode.onlineschool.courses.mapper.CourseMapper;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
+import ro.mycode.onlineschool.teachers.service.TeacherAccountCommandService;
+import ro.mycode.onlineschool.users.model.CurrentUser;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +25,7 @@ public class CourseCommandServiceImpl implements CourseCommandService {
 
     private final CourseRepository courseRepository;
     private final TeacherRepository teacherRepository;
+    private final TeacherAccountCommandService teacherAccountCommandService;
 
     @Override
     public CourseResponse create(CourseRequest request) {
@@ -42,6 +47,21 @@ public class CourseCommandServiceImpl implements CourseCommandService {
         Teacher teacher = findTeacher(request.teacherId());
         CourseMapper.copyToEntity(request, teacher, course);
         return CourseMapper.toResponse(courseRepository.save(course));
+    }
+
+    @Override
+    public CourseResponse updateOwn(Long id, CourseRequest request, CurrentUser user) {
+        Course course = courseRepository.findById(id)
+                .orElseThrow(() -> new CourseNotFoundException(id));
+        Teacher own = teacherAccountCommandService.findOrLinkTeacher(user)
+                .orElseThrow(CourseNotOwnedException::new);
+        if (!own.getId().equals(course.getTeacher().getId())) {
+            throw new CourseNotOwnedException();
+        }
+        if (!own.getId().equals(request.teacherId())) {
+            throw new CourseTeacherChangeNotAllowedException();
+        }
+        return update(id, request);
     }
 
     @Override

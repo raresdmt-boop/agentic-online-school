@@ -153,6 +153,24 @@
       ]
     },
     {
+      "username": "prof3@school.test",
+      "email": "prof3@school.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Prof",
+      "lastName": "Trei",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test-password-123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "TEACHER"
+      ]
+    },
+    {
       "username": "student@school.test",
       "email": "student@school.test",
       "emailVerified": true,
