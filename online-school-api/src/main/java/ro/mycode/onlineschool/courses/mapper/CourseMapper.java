@@ -29,14 +29,14 @@ public final class CourseMapper {
         course.setTeacher(teacher);
     }
 
-    public static CourseResponse toResponse(Course course) {
+    public static CourseResponse toResponse(Course course, long activeEnrollments) {
         return new CourseResponse(
                 course.getId(),
                 course.getTitle(),
                 course.getDescription(),
                 course.getPrice(),
                 course.getCapacity(),
-                course.getCapacity(),
+                (int) Math.max(0, course.getCapacity() - activeEnrollments),
                 course.getCreatedAt(),
                 TeacherMapper.toResponse(course.getTeacher()));
     }

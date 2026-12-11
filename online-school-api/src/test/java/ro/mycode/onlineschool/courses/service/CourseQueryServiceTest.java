@@ -3,6 +3,7 @@ package ro.mycode.onlineschool.courses.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,9 @@ import ro.mycode.onlineschool.courses.dto.CourseSearchRequest;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
+import ro.mycode.onlineschool.enrollments.model.EnrollmentStatus;
+import ro.mycode.onlineschool.enrollments.repository.ActiveSeatCount;
+import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
 import ro.mycode.onlineschool.system.PageResponse;
 import ro.mycode.onlineschool.courses.dto.TeachingCourseSearchRequest;
 import ro.mycode.onlineschool.teachers.TeacherFixtures;
@@ -38,6 +42,9 @@ class CourseQueryServiceTest {
 
     @Mock
     private CourseRepository courseRepository;
+
+    @Mock
+    private EnrollmentRepository enrollmentRepository;
 
     @Mock
     private TeacherAccountCommandService teacherAccountCommandService;
@@ -121,6 +128,55 @@ class CourseQueryServiceTest {
         // Assert
         assertThat(course).isEqualTo(CourseFixtures.javaResponse(1L));
         assertThat(course.availableSeats()).isEqualTo(course.capacity());
+    }
+
+    @Test
+    void findByIdSubtractsTheActiveEnrollmentsFromTheSeats() {
+        // Arrange
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(enrollmentRepository.countByCourseIdAndStatus(1L, EnrollmentStatus.ACTIVE)).thenReturn(2L);
+
+        // Act
+        CourseResponse course = courseQueryService.findById(1L);
+
+        // Assert
+        assertThat(course.capacity()).isEqualTo(5);
+        assertThat(course.availableSeats()).isEqualTo(3);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchSubtractsTheActiveEnrollmentsPerCourseWithOneCountQuery() {
+        // Arrange
+        ActiveSeatCount javaActive = mock(ActiveSeatCount.class);
+        when(javaActive.getCourseId()).thenReturn(1L);
+        when(javaActive.getTotal()).thenReturn(5L);
+        when(courseRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(CourseFixtures.java(1L), CourseFixtures.spring(2L)),
+                        PageRequest.of(0, 12), 2));
+        when(enrollmentRepository.countByCourseIdsAndStatus(List.of(1L, 2L), EnrollmentStatus.ACTIVE))
+                .thenReturn(List.of(javaActive));
+
+        // Act
+        PageResponse<CourseResponse> result = courseQueryService.search(
+                new CourseSearchRequest(null, null, null, null, null, null));
+
+        // Assert
+        assertThat(result.content()).extracting(CourseResponse::availableSeats).containsExactly(0, 10);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchOnAnEmptyPageSkipsTheCountQuery() {
+        // Arrange
+        when(courseRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 12), 0));
+
+        // Act
+        courseQueryService.search(new CourseSearchRequest(null, null, null, null, null, null));
+
+        // Assert
+        verify(enrollmentRepository, never()).countByCourseIdsAndStatus(any(), any());
     }
 
     @Test

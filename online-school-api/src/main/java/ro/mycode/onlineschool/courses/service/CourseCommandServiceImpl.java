@@ -12,6 +12,8 @@ import ro.mycode.onlineschool.courses.exceptions.CourseTeacherChangeNotAllowedEx
 import ro.mycode.onlineschool.courses.mapper.CourseMapper;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
+import ro.mycode.onlineschool.enrollments.model.EnrollmentStatus;
+import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
@@ -25,6 +27,7 @@ public class CourseCommandServiceImpl implements CourseCommandService {
 
     private final CourseRepository courseRepository;
     private final TeacherRepository teacherRepository;
+    private final EnrollmentRepository enrollmentRepository;
     private final TeacherAccountCommandService teacherAccountCommandService;
 
     @Override
@@ -34,7 +37,7 @@ public class CourseCommandServiceImpl implements CourseCommandService {
         }
         Teacher teacher = findTeacher(request.teacherId());
         Course saved = courseRepository.save(CourseMapper.toEntity(request, teacher));
-        return CourseMapper.toResponse(saved);
+        return CourseMapper.toResponse(saved, 0);
     }
 
     @Override
@@ -46,7 +49,8 @@ public class CourseCommandServiceImpl implements CourseCommandService {
         }
         Teacher teacher = findTeacher(request.teacherId());
         CourseMapper.copyToEntity(request, teacher, course);
-        return CourseMapper.toResponse(courseRepository.save(course));
+        Course saved = courseRepository.save(course);
+        return CourseMapper.toResponse(saved, activeEnrollments(saved));
     }
 
     @Override
@@ -69,6 +73,10 @@ public class CourseCommandServiceImpl implements CourseCommandService {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new CourseNotFoundException(id));
         courseRepository.delete(course);
+    }
+
+    private long activeEnrollments(Course course) {
+        return enrollmentRepository.countByCourseIdAndStatus(course.getId(), EnrollmentStatus.ACTIVE);
     }
 
     private Teacher findTeacher(Long teacherId) {

@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import ro.mycode.onlineschool.TestcontainersConfiguration;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
+import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
 import ro.mycode.onlineschool.support.AuthSupport;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
@@ -38,6 +39,9 @@ class CourseOwnershipIT {
     private CourseRepository courseRepository;
 
     @Autowired
+    private EnrollmentRepository enrollmentRepository;
+
+    @Autowired
     private TeacherRepository teacherRepository;
 
     private Teacher prof;
@@ -47,6 +51,7 @@ class CourseOwnershipIT {
 
     @BeforeEach
     void seed() {
+        enrollmentRepository.deleteAll();
         courseRepository.deleteAll();
         teacherRepository.deleteAll();
         prof = teacherRepository.save(Teacher.builder().fullName("Prof Unu").email(AuthSupport.TEACHER_EMAIL).build());

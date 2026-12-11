@@ -23,6 +23,8 @@ import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
+import ro.mycode.onlineschool.enrollments.model.EnrollmentStatus;
+import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
 import ro.mycode.onlineschool.teachers.TeacherFixtures;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
@@ -39,6 +41,9 @@ class CourseCommandServiceTest {
 
     @Mock
     private TeacherRepository teacherRepository;
+
+    @Mock
+    private EnrollmentRepository enrollmentRepository;
 
     @Mock
     private TeacherAccountCommandService teacherAccountCommandService;
@@ -86,6 +91,23 @@ class CourseCommandServiceTest {
                 .isInstanceOf(TeacherNotFoundException.class)
                 .hasMessage("Teacher with id 1 was not found");
         verify(courseRepository, never()).save(any(Course.class));
+    }
+
+    @Test
+    void updateReturnsSeatsLeftAfterTheActiveEnrollments() {
+        // Arrange
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(CourseFixtures.java(1L)));
+        when(courseRepository.existsByTitleAndIdNot("Java F1", 1L)).thenReturn(false);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(TeacherFixtures.ana(1L)));
+        when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(enrollmentRepository.countByCourseIdAndStatus(1L, EnrollmentStatus.ACTIVE)).thenReturn(2L);
+
+        // Act
+        CourseResponse updated = courseCommandService.update(1L, CourseFixtures.javaRequest());
+
+        // Assert
+        assertThat(updated.capacity()).isEqualTo(5);
+        assertThat(updated.availableSeats()).isEqualTo(3);
     }
 
     @Test

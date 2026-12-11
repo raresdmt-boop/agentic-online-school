@@ -24,6 +24,7 @@ import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
+import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
 import ro.mycode.onlineschool.support.AuthSupport;
 
 @SpringBootTest
@@ -38,6 +39,9 @@ class CourseIT {
     private CourseRepository courseRepository;
 
     @Autowired
+    private EnrollmentRepository enrollmentRepository;
+
+    @Autowired
     private TeacherRepository teacherRepository;
 
     private final AuthSupport auth = new AuthSupport();
@@ -46,6 +50,7 @@ class CourseIT {
 
     @BeforeEach
     void cleanDatabase() {
+        enrollmentRepository.deleteAll();
         courseRepository.deleteAll();
         teacherRepository.deleteAll();
         ana = saveTeacher("Ana Pop", "ana@school.test");

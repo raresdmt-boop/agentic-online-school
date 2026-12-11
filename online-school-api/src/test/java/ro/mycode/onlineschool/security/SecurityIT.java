@@ -40,6 +40,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import ro.mycode.onlineschool.TestcontainersConfiguration;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
+import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
 import ro.mycode.onlineschool.support.AuthSupport;
 import ro.mycode.onlineschool.support.KeycloakTestContainer;
 import ro.mycode.onlineschool.teachers.model.Teacher;
@@ -66,6 +67,9 @@ class SecurityIT {
     private CourseRepository courseRepository;
 
     @Autowired
+    private EnrollmentRepository enrollmentRepository;
+
+    @Autowired
     private TeacherRepository teacherRepository;
 
     private final AuthSupport auth = new AuthSupport();
@@ -75,6 +79,7 @@ class SecurityIT {
 
     @BeforeEach
     void seedDatabase() {
+        enrollmentRepository.deleteAll();
         courseRepository.deleteAll();
         teacherRepository.deleteAll();
         ana = teacherRepository.save(Teacher.builder().fullName("Ana Pop").email("ana@school.test").build());
@@ -245,6 +250,7 @@ class SecurityIT {
     @Test
     void adminDeletesTeacherWithoutCoursesAndGets204() throws Exception {
         // Arrange
+        enrollmentRepository.deleteAll();
         courseRepository.deleteAll();
 
         // Act

@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import ro.mycode.onlineschool.TestcontainersConfiguration;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
+import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
 import ro.mycode.onlineschool.support.AuthSupport;
 import ro.mycode.onlineschool.support.KeycloakTestContainer;
 import ro.mycode.onlineschool.teachers.model.Teacher;
@@ -54,6 +55,9 @@ class TeachingAccessIT {
     private CourseRepository courseRepository;
 
     @Autowired
+    private EnrollmentRepository enrollmentRepository;
+
+    @Autowired
     private TeacherRepository teacherRepository;
 
     private Teacher prof;
@@ -64,6 +68,7 @@ class TeachingAccessIT {
 
     @BeforeEach
     void seed() {
+        enrollmentRepository.deleteAll();
         courseRepository.deleteAll();
         teacherRepository.deleteAll();
         prof = teacherRepository.save(Teacher.builder().fullName("Prof Unu").email(AuthSupport.TEACHER_EMAIL).build());
