@@ -25,6 +25,7 @@ paths:
       - users
       operationId: me
       summary: Get the user of the token
+      description: Read-only. Returns the identity and authorities from the token. It does not link a Teacher record to the account; the link is made on the first request of a teacher on a route that needs the record (`PUT /api/courses/{id}`, `GET /api/teaching/courses`).
       responses:
         '200':
           description: OK
@@ -598,7 +599,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
         '500':
           $ref: '#/components/responses/ServerError'
-      description: Requires authority `COURSE_WRITE_OWN`. A teacher without a Teacher record gets an empty page.
+      description: Requires authority `COURSE_WRITE_OWN`. Lists the courses of the teacher in the token. The `teacherId` query parameter is ignored, whatever its value. On the first request of the teacher on a route that needs the record, the Teacher record with the same email (case-insensitive) is linked to the account (`sub`). A teacher without a Teacher record gets an empty page.
   /api/enrollments:
     get:
       tags:
