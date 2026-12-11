@@ -6,7 +6,6 @@ import org.springframework.transaction.annotation.Transactional;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.dto.CourseResponse;
 import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
-import ro.mycode.onlineschool.courses.exceptions.CourseCapacityBelowEnrollmentsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseHasEnrollmentsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotOwnedException;
@@ -14,8 +13,8 @@ import ro.mycode.onlineschool.courses.exceptions.CourseTeacherChangeNotAllowedEx
 import ro.mycode.onlineschool.courses.mapper.CourseMapper;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
-import ro.mycode.onlineschool.enrollments.model.EnrollmentStatus;
 import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
+import ro.mycode.onlineschool.enrollments.service.SeatRules;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
@@ -31,6 +30,7 @@ public class CourseCommandServiceImpl implements CourseCommandService {
     private final TeacherRepository teacherRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final TeacherAccountCommandService teacherAccountCommandService;
+    private final SeatRules seatRules;
 
     @Override
     public CourseResponse create(CourseRequest request) {
@@ -82,17 +82,10 @@ public class CourseCommandServiceImpl implements CourseCommandService {
             throw new CourseAlreadyExistsException(request.title());
         }
         Teacher teacher = findTeacher(request.teacherId());
-        long active = activeEnrollments(course);
-        if (request.capacity() < active) {
-            throw new CourseCapacityBelowEnrollmentsException(request.capacity(), active);
-        }
+        long taken = seatRules.requireCapacityCoversTaken(course, request.capacity());
         CourseMapper.copyToEntity(request, teacher, course);
         Course saved = courseRepository.save(course);
-        return CourseMapper.toResponse(saved, active);
-    }
-
-    private long activeEnrollments(Course course) {
-        return enrollmentRepository.countByCourseIdAndStatus(course.getId(), EnrollmentStatus.ACTIVE);
+        return CourseMapper.toResponse(saved, taken);
     }
 
     private Teacher findTeacher(Long teacherId) {

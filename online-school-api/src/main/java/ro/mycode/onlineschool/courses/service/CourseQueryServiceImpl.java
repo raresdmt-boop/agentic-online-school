@@ -2,7 +2,6 @@ package ro.mycode.onlineschool.courses.service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -19,9 +18,7 @@ import ro.mycode.onlineschool.courses.mapper.CourseMapper;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.courses.repository.CourseSpecifications;
-import ro.mycode.onlineschool.enrollments.model.EnrollmentStatus;
-import ro.mycode.onlineschool.enrollments.repository.ActiveSeatCount;
-import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
+import ro.mycode.onlineschool.enrollments.service.SeatRules;
 import ro.mycode.onlineschool.system.PageResponse;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.service.TeacherAccountCommandService;
@@ -33,7 +30,7 @@ import ro.mycode.onlineschool.users.model.CurrentUser;
 public class CourseQueryServiceImpl implements CourseQueryService {
 
     private final CourseRepository courseRepository;
-    private final EnrollmentRepository enrollmentRepository;
+    private final SeatRules seatRules;
     private final TeacherAccountCommandService teacherAccountCommandService;
 
     @Override
@@ -54,8 +51,7 @@ public class CourseQueryServiceImpl implements CourseQueryService {
     @Override
     public CourseResponse findById(Long id) {
         return courseRepository.findById(id)
-                .map(course -> CourseMapper.toResponse(course, enrollmentRepository.countByCourseIdAndStatus(
-                        course.getId(), EnrollmentStatus.ACTIVE)))
+                .map(course -> CourseMapper.toResponse(course, seatRules.taken(course.getId())))
                 .orElseThrow(() -> new CourseNotFoundException(id));
     }
 
@@ -68,17 +64,8 @@ public class CourseQueryServiceImpl implements CourseQueryService {
                 .and(Sort.by(Sort.Direction.ASC, "id"));
         Pageable pageable = PageRequest.of(page, size, sort);
         Page<Course> courses = courseRepository.findAll(specification, pageable);
-        Map<Long, Long> active = activeByCourse(courses.getContent());
+        Map<Long, Long> taken = seatRules.takenByCourse(courses.stream().map(Course::getId).toList());
         return PageResponse.from(courses.map(course -> CourseMapper.toResponse(course,
-                active.getOrDefault(course.getId(), 0L))));
-    }
-
-    private Map<Long, Long> activeByCourse(List<Course> courses) {
-        if (courses.isEmpty()) {
-            return Map.of();
-        }
-        return enrollmentRepository.countByCourseIdsAndStatus(
-                        courses.stream().map(Course::getId).toList(), EnrollmentStatus.ACTIVE).stream()
-                .collect(Collectors.toMap(ActiveSeatCount::getCourseId, ActiveSeatCount::getTotal));
+                taken.getOrDefault(course.getId(), 0L))));
     }
 }

@@ -10,10 +10,10 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ro.mycode.onlineschool.courses.CourseFixtures;
@@ -27,6 +27,7 @@ import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.enrollments.model.EnrollmentStatus;
 import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
+import ro.mycode.onlineschool.enrollments.service.SeatRules;
 import ro.mycode.onlineschool.teachers.TeacherFixtures;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
@@ -50,8 +51,13 @@ class CourseCommandServiceTest {
     @Mock
     private TeacherAccountCommandService teacherAccountCommandService;
 
-    @InjectMocks
     private CourseCommandServiceImpl courseCommandService;
+
+    @BeforeEach
+    void setUp() {
+        courseCommandService = new CourseCommandServiceImpl(courseRepository, teacherRepository,
+                enrollmentRepository, teacherAccountCommandService, new SeatRules(enrollmentRepository));
+    }
 
     @Test
     void createSavesCourseWithItsTeacher() {

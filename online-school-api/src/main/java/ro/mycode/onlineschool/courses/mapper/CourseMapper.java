@@ -3,6 +3,7 @@ package ro.mycode.onlineschool.courses.mapper;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.dto.CourseResponse;
 import ro.mycode.onlineschool.courses.model.Course;
+import ro.mycode.onlineschool.enrollments.service.SeatRules;
 import ro.mycode.onlineschool.teachers.mapper.TeacherMapper;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 
@@ -36,7 +37,7 @@ public final class CourseMapper {
                 course.getDescription(),
                 course.getPrice(),
                 course.getCapacity(),
-                (int) Math.max(0, course.getCapacity() - activeEnrollments),
+                SeatRules.available(course.getCapacity(), activeEnrollments),
                 course.getCreatedAt(),
                 TeacherMapper.toResponse(course.getTeacher()));
     }

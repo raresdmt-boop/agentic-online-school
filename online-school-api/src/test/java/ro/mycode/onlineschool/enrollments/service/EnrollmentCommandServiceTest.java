@@ -10,12 +10,12 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ro.mycode.onlineschool.courses.CourseFixtures;
@@ -47,8 +47,13 @@ class EnrollmentCommandServiceTest {
     @Mock
     private TeacherAccountCommandService teacherAccountCommandService;
 
-    @InjectMocks
     private EnrollmentCommandServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        service = new EnrollmentCommandServiceImpl(enrollmentRepository, courseRepository,
+                teacherAccountCommandService, new SeatRules(enrollmentRepository));
+    }
 
     @Nested
     class Enroll {

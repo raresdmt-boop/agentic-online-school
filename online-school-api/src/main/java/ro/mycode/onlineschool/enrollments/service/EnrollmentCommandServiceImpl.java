@@ -8,7 +8,6 @@ import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.enrollments.dto.EnrollmentResponse;
 import ro.mycode.onlineschool.enrollments.exceptions.AlreadyEnrolledException;
-import ro.mycode.onlineschool.enrollments.exceptions.CourseFullException;
 import ro.mycode.onlineschool.enrollments.exceptions.EnrollmentNotFoundException;
 import ro.mycode.onlineschool.enrollments.mapper.EnrollmentMapper;
 import ro.mycode.onlineschool.enrollments.model.Enrollment;
@@ -26,6 +25,7 @@ public class EnrollmentCommandServiceImpl implements EnrollmentCommandService {
     private final EnrollmentRepository enrollmentRepository;
     private final CourseRepository courseRepository;
     private final TeacherAccountCommandService teacherAccountCommandService;
+    private final SeatRules seatRules;
 
     @Override
     public EnrollmentResponse enroll(CurrentUser student, Long courseId) {
@@ -35,10 +35,7 @@ public class EnrollmentCommandServiceImpl implements EnrollmentCommandService {
                 EnrollmentStatus.ACTIVE)) {
             throw new AlreadyEnrolledException(course.getTitle());
         }
-        long taken = enrollmentRepository.countByCourseIdAndStatus(courseId, EnrollmentStatus.ACTIVE);
-        if (taken >= course.getCapacity()) {
-            throw new CourseFullException(course.getTitle());
-        }
+        seatRules.requireFreeSeat(course);
         Enrollment saved = enrollmentRepository.save(EnrollmentMapper.toEntity(student, course));
         return EnrollmentMapper.toResponse(saved);
     }

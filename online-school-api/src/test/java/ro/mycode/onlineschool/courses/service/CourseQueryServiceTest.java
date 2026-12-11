@@ -10,10 +10,10 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -31,6 +31,7 @@ import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.enrollments.model.EnrollmentStatus;
 import ro.mycode.onlineschool.enrollments.repository.ActiveSeatCount;
 import ro.mycode.onlineschool.enrollments.repository.EnrollmentRepository;
+import ro.mycode.onlineschool.enrollments.service.SeatRules;
 import ro.mycode.onlineschool.system.PageResponse;
 import ro.mycode.onlineschool.courses.dto.TeachingCourseSearchRequest;
 import ro.mycode.onlineschool.teachers.TeacherFixtures;
@@ -49,8 +50,13 @@ class CourseQueryServiceTest {
     @Mock
     private TeacherAccountCommandService teacherAccountCommandService;
 
-    @InjectMocks
     private CourseQueryServiceImpl courseQueryService;
+
+    @BeforeEach
+    void setUp() {
+        courseQueryService = new CourseQueryServiceImpl(courseRepository, new SeatRules(enrollmentRepository),
+                teacherAccountCommandService);
+    }
 
     @Test
     @SuppressWarnings("unchecked")
