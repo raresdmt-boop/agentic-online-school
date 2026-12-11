@@ -30,4 +30,7 @@ public class Teacher {
 
     @Column(nullable = false, unique = true, length = 160)
     private String email;
+
+    @Column(name = "account_id", unique = true, length = 36)
+    private String accountId;
 }
