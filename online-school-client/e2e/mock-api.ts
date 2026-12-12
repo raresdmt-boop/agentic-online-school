@@ -199,3 +199,29 @@ export async function mockCourses(page: Page, handlers: CourseHandlers = {}): Pr
   await page.route(`${API_URL}/api/courses/*`, handle)
   return { calls, of }
 }
+
+export interface TeachingRequest {
+  path: string
+  search: URLSearchParams
+  authorization: string | undefined
+}
+
+export type TeachingHandler = (params: URLSearchParams) => Promise<CourseResult> | CourseResult
+
+export async function mockTeachingCourses(page: Page, handler?: TeachingHandler): Promise<TeachingRequest[]> {
+  const seen: TeachingRequest[] = []
+  await page.route(
+    (url) => url.origin === API_URL && url.pathname === '/api/teaching/courses',
+    async (route) => {
+      const request = route.request()
+      if (request.method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: cors })
+      }
+      const url = new URL(request.url())
+      seen.push({ path: url.pathname, search: url.searchParams, authorization: request.headers()['authorization'] })
+      const result = handler ? await handler(url.searchParams) : { status: 200, body: pageOf([makeCourse(1)]) }
+      return jsonResponse(route, result.status, result.body)
+    },
+  )
+  return seen
+}
