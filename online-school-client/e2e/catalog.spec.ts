@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { makeCourse, mockApi, mockCatalog, mockConfig, pageOf, student, teachers } from './mock-api.ts'
+import { admin, makeCourse, mockApi, mockCatalog, mockConfig, pageOf, student, teacher, teachers } from './mock-api.ts'
 import { mockKeycloak } from './mock-keycloak.ts'
 
 const problem = (status: number, title: string, detail: string) => ({ status, body: { status, title, detail } })
@@ -136,8 +136,8 @@ test('lista goală arată mesajul de listă goală', async ({ page }) => {
 })
 
 for (const [status, title, detail] of [
-  [500, 'Internal Server Error', 'Eroare internă a serverului.'],
-  [400, 'Bad Request', 'Parametrul page trebuie să fie cel puțin 0.'],
+  [500, 'Internal Server Error', 'Unexpected server error'],
+  [400, 'Bad Request', 'page must be greater than or equal to 0'],
 ] as const) {
   test(`eroarea ${status} afișează detail-ul serverului, iar Reîncearcă repornește cererea`, async ({ page }) => {
     const catalog = await mockCatalog(page, {
@@ -160,33 +160,24 @@ for (const [status, title, detail] of [
 }
 
 test('dacă GET /api/teachers eșuează, catalogul rămâne funcțional', async ({ page }) => {
-  await mockCatalog(page, { teachers: () => problem(500, 'Internal Server Error', 'Profesorii nu răspund.') })
+  await mockCatalog(page, { teachers: () => problem(500, 'Internal Server Error', 'Unexpected server error') })
   await page.goto('/')
 
   await expect(page.getByTestId('course-card')).toHaveCount(1)
-  await expect(page.getByText('Profesorii nu răspund.')).toBeVisible()
+  await expect(page.getByText('Profesorii nu au putut fi încărcați: Unexpected server error')).toBeVisible()
   await expect(page.getByTestId('search-submit')).toBeEnabled()
 })
 
-for (const role of ['STUDENT', 'TEACHER', 'ADMIN']) {
-  test(`utilizatorul autentificat (${role}) vede același catalog, cu Bearer către rutele publice`, async ({ page }) => {
-    // /api/users/me întoarce rolul simulat; tokenul vine din interceptarea Keycloak existentă.
-    const me = { ...student, roles: [role] }
-    await page.route('http://localhost:18090/api/users/me', (route) =>
-      route.fulfill({
-        status: 200,
-        headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
-        contentType: 'application/json',
-        body: JSON.stringify(me),
-      }),
-    )
+for (const user of [student, teacher, admin]) {
+  test(`utilizatorul autentificat (${user.roles[0]}) vede același catalog, cu Bearer către rutele publice`, async ({ page }) => {
+    await mockApi(page, user)
     const catalog = await mockCatalog(page, {
       courses: () => ({ status: 200, body: pageOf([makeCourse(1, { title: 'Algebră' })]) }),
     })
     await page.goto('/')
     await page.getByRole('button', { name: 'Autentificare' }).click()
     await page.getByRole('button', { name: 'Sign In' }).click()
-    await expect(page.getByTestId('user-name')).toHaveText(student.fullName)
+    await expect(page.getByTestId('user-name')).toHaveText(user.fullName)
 
     await expect(page.getByTestId('course-card')).toHaveCount(1)
     await expect(page.getByTestId('course-card')).toContainText('Algebră')
@@ -196,3 +187,42 @@ for (const role of ['STUDENT', 'TEACHER', 'ADMIN']) {
     expect(catalog.courses.at(-1)?.authorization).toBe(`Bearer ${keycloak.accessToken}`)
   })
 }
+
+test('401 pe rutele publice (token invalid sau expirat) afișează detail-ul serverului, nu pagină albă', async ({ page }) => {
+  const detail = 'Invalid or expired token'
+  const catalog = await mockCatalog(page, {
+    courses: () => problem(401, 'Unauthorized', detail),
+    teachers: () => problem(401, 'Unauthorized', detail),
+  })
+  await page.goto('/')
+
+  await expect(page.getByTestId('catalog-error')).toContainText(detail)
+  await expect(page.getByText(`Profesorii nu au putut fi încărcați: ${detail}`)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cursuri' })).toBeVisible()
+  await expect(page.getByTestId('course-card')).toHaveCount(0)
+  expect(catalog.courses.length).toBeGreaterThan(0)
+  expect(catalog.teachers.length).toBeGreaterThan(0)
+})
+
+test('pagina > 0 cu content gol păstrează Înapoi activ și permite întoarcerea', async ({ page }) => {
+  const catalog = await mockCatalog(page, {
+    courses: (params) =>
+      params.get('page') === '0'
+        ? { status: 200, body: pageOf([makeCourse(1)], 0, 2, 13) }
+        : { status: 200, body: pageOf([], 1, 2, 13) },
+  })
+  await page.goto('/')
+  await expect(page.getByTestId('course-card')).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Înainte' }).click()
+
+  await expect(page.getByTestId('catalog-empty')).toBeVisible()
+  await expect(page.getByTestId('page-info')).toContainText('Pagina 2 din 2')
+  await expect(page.getByRole('button', { name: 'Înapoi' })).toBeEnabled()
+
+  await page.getByRole('button', { name: 'Înapoi' }).click()
+
+  await expect(page.getByTestId('course-card')).toHaveCount(1)
+  await expect(page.getByTestId('page-info')).toContainText('Pagina 1 din 2')
+  expect(catalog.courses.at(-1)?.search.get('page')).toBe('0')
+})

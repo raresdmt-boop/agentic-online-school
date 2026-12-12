@@ -13,7 +13,23 @@ export const student = {
   email: 'ana@example.com',
   fullName: 'Ana Popescu',
   roles: ['STUDENT'],
-  authorities: ['COURSE_READ'],
+  authorities: ['ENROLLMENT_CREATE', 'ENROLLMENT_READ_OWN'],
+}
+
+export const teacher = {
+  id: 'b1c2d3e4-0000-4000-8000-000000000002',
+  email: 'ioana@example.com',
+  fullName: 'Ioana Marin',
+  roles: ['TEACHER'],
+  authorities: ['COURSE_WRITE_OWN', 'ENROLLMENT_READ_TEACHING', 'ENROLLMENT_COMPLETE_TEACHING'],
+}
+
+export const admin = {
+  id: 'b1c2d3e4-0000-4000-8000-000000000003',
+  email: 'admin@example.com',
+  fullName: 'Mihai Administrator',
+  roles: ['ADMIN'],
+  authorities: ['COURSE_WRITE', 'TEACHER_WRITE', 'ENROLLMENT_READ_ALL'],
 }
 
 const cors = {
@@ -51,7 +67,7 @@ export interface MockApi {
   meAuthorization: (string | undefined)[]
 }
 
-export async function mockApi(page: Page): Promise<MockApi> {
+export async function mockApi(page: Page, user: typeof student = student): Promise<MockApi> {
   const seen: MockApi = { meAuthorization: [] }
   await page.route(`${API_URL}/api/**`, async (route) => {
     const request = route.request()
@@ -61,7 +77,7 @@ export async function mockApi(page: Page): Promise<MockApi> {
     }
     if (path === '/api/users/me' && request.method() === 'GET') {
       seen.meAuthorization.push(request.headers()['authorization'])
-      return jsonResponse(route, 200, student)
+      return jsonResponse(route, 200, user)
     }
     return jsonResponse(route, 404, { status: 404, title: 'Not Found', detail: 'Nu există' })
   })
@@ -102,13 +118,10 @@ export interface MockCatalog {
 }
 
 export interface CatalogHandlers {
-  /** Răspunsul pentru GET /api/courses; implicit o pagină cu un curs. */
   courses?: (params: URLSearchParams, call: number) => Promise<{ status: number; body: unknown }> | { status: number; body: unknown }
-  /** Răspunsul pentru GET /api/teachers; implicit lista `teachers`. */
   teachers?: () => { status: number; body: unknown }
 }
 
-// Înregistrat după mockApi: Playwright aplică întâi ruta adăugată ultima.
 export async function mockCatalog(page: Page, handlers: CatalogHandlers = {}): Promise<MockCatalog> {
   const seen: MockCatalog = { courses: [], teachers: [] }
   await page.route(`${API_URL}/api/courses?*`, async (route) => {
