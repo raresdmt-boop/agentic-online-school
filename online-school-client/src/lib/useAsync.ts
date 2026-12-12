@@ -13,9 +13,6 @@ export interface AsyncState<T> {
   error: string | null
 }
 
-// `load` null = nu cere încă. `deps` = tot ce citește `load`, comparat prin JSON.stringify;
-// `load` în sine nu intră în deps, e ținut într-un ref. Cererea veche se anulează la fiecare
-// schimbare de deps, iar până vine răspunsul nou nu rămân pe ecran datele vechi.
 export function useAsync<T>(load: ((signal: AbortSignal) => Promise<T>) | null, deps: unknown[]): AsyncState<T> {
   const key = JSON.stringify(deps)
   const enabled = load !== null

@@ -4,7 +4,6 @@ export interface CourseSearch {
   page: number
 }
 
-// Doar parametrii din contract (GET /api/courses); sort, direction și size rămân la valorile implicite ale serverului.
 export function buildCoursesQuery({ search, teacherId, page }: CourseSearch) {
   const params = new URLSearchParams()
   const text = search.trim()

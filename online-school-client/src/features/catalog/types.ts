@@ -1,4 +1,3 @@
-// Oglinda schemelor din online-school-docs/openapi.yaml.
 export interface Teacher {
   id: number
   fullName: string

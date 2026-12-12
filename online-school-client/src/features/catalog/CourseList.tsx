@@ -12,7 +12,6 @@ interface CourseListProps {
 
 const PRICE_FORMAT = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-// Doar afișează: filtrarea, paginarea și locurile libere vin gata calculate de la API.
 export function CourseList({ loading, error, page, onRetry, onPageChange }: CourseListProps) {
   if (loading) {
     return <CatalogSkeleton />

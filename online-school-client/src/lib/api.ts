@@ -44,7 +44,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch (error) {
-    // Cererea anulată de noi nu e o eroare a serverului; trece mai departe ca atare.
     if (signal?.aborted) {
       throw error
     }

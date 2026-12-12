@@ -4,7 +4,6 @@ import { useAsync } from '@/lib/useAsync'
 import { getCourses, getTeachers } from './api'
 import { CourseList } from './CourseList'
 
-// Pagina ține filtrele și cererile; lista doar afișează. Vizibilă fără cont: rutele sunt publice.
 export function CatalogPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -20,7 +19,6 @@ export function CatalogPage() {
   ])
   const teachers = useAsync((signal) => getTeachers(signal), [reloadKey])
 
-  // Un filtru nou invalidează pagina curentă: se revine la prima.
   const submitSearch = (event: FormEvent) => {
     event.preventDefault()
     setSearch(searchInput)
