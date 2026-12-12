@@ -233,7 +233,11 @@ export interface EnrollmentCall {
   authorization: string | undefined
 }
 
-export type EnrollmentHandler = (body: unknown, call: number) => Promise<CourseResult> | CourseResult
+export type EnrollmentHandler = (
+  body: unknown,
+  call: number,
+  request: { method: string; path: string },
+) => Promise<CourseResult> | CourseResult
 
 export function makeEnrollment(courseId: number, courseTitle: string, pricePaid: number) {
   return {
@@ -257,13 +261,14 @@ export async function mockEnrollments(page: Page, handler: EnrollmentHandler): P
       if (request.method() === 'OPTIONS') {
         return route.fulfill({ status: 204, headers: cors })
       }
-      calls.push({
+      const call: EnrollmentCall = {
         method: request.method(),
         path: new URL(request.url()).pathname,
         body: request.postData() ? JSON.parse(request.postData() as string) : undefined,
         authorization: request.headers()['authorization'],
-      })
-      const result = await handler(calls.at(-1)?.body, calls.length)
+      }
+      calls.push(call)
+      const result = await handler(call.body, calls.length, call)
       return jsonResponse(route, result.status, result.body)
     },
   )
