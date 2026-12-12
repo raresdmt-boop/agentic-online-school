@@ -225,3 +225,47 @@ export async function mockTeachingCourses(page: Page, handler?: TeachingHandler)
   )
   return seen
 }
+
+export interface EnrollmentCall {
+  method: string
+  path: string
+  body: unknown
+  authorization: string | undefined
+}
+
+export type EnrollmentHandler = (body: unknown, call: number) => Promise<CourseResult> | CourseResult
+
+export function makeEnrollment(courseId: number, courseTitle: string, pricePaid: number) {
+  return {
+    id: 500,
+    status: 'ACTIVE',
+    pricePaid,
+    createdAt: '2026-02-01T10:00:00Z',
+    studentEmail: student.email,
+    studentName: student.fullName,
+    courseId,
+    courseTitle,
+  }
+}
+
+export async function mockEnrollments(page: Page, handler: EnrollmentHandler): Promise<EnrollmentCall[]> {
+  const calls: EnrollmentCall[] = []
+  await page.route(
+    (url) => url.origin === API_URL && url.pathname.startsWith('/api/enrollments'),
+    async (route) => {
+      const request = route.request()
+      if (request.method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: cors })
+      }
+      calls.push({
+        method: request.method(),
+        path: new URL(request.url()).pathname,
+        body: request.postData() ? JSON.parse(request.postData() as string) : undefined,
+        authorization: request.headers()['authorization'],
+      })
+      const result = await handler(calls.at(-1)?.body, calls.length)
+      return jsonResponse(route, result.status, result.body)
+    },
+  )
+  return calls
+}
