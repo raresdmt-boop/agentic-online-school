@@ -19,10 +19,11 @@ interface RequestOptions {
   method?: string
   body?: unknown
   baseUrl?: 'api' | 'ai'
+  signal?: AbortSignal
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, baseUrl = 'api' } = options
+  const { method = 'GET', body, baseUrl = 'api', signal } = options
   const config = getConfig()
   const base = baseUrl === 'ai' ? config.aiUrl : config.apiUrl
   const headers: Record<string, string> = {}
@@ -39,9 +40,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     response = await fetch(`${base}${path}`, {
       method,
       headers,
+      signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-  } catch {
+  } catch (error) {
+    // Cererea anulată de noi nu e o eroare a serverului; trece mai departe ca atare.
+    if (signal?.aborted) {
+      throw error
+    }
     throw Object.assign(new Error('Serverul nu răspunde.'), {
       status: 0,
       detail: 'Serverul nu răspunde.',
