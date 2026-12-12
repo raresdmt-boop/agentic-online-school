@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/features/auth/useAuth'
 import { useAsync } from '@/lib/useAsync'
 import { getCourses, getTeachers } from './api'
 import { CourseList } from './CourseList'
 
 export function CatalogPage() {
+  const { can } = useAuth()
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [teacherId, setTeacherId] = useState<number | null>(null)
@@ -75,6 +77,7 @@ export function CatalogPage() {
         loading={courses.loading}
         error={courses.error}
         page={courses.data}
+        canEdit={can('COURSE_WRITE')}
         onRetry={reload}
         onPageChange={setPageIndex}
       />

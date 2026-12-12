@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { CatalogSkeleton, EmptyBox, ReadError } from './parts'
 import type { Course, PageResponse } from './types'
@@ -6,13 +7,14 @@ interface CourseListProps {
   loading: boolean
   error: string | null
   page: PageResponse<Course> | null
+  canEdit: boolean
   onRetry: () => void
   onPageChange: (page: number) => void
 }
 
 const PRICE_FORMAT = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export function CourseList({ loading, error, page, onRetry, onPageChange }: CourseListProps) {
+export function CourseList({ loading, error, page, canEdit, onRetry, onPageChange }: CourseListProps) {
   if (loading) {
     return <CatalogSkeleton />
   }
@@ -43,6 +45,13 @@ export function CourseList({ loading, error, page, onRetry, onPageChange }: Cour
                   Locuri libere: {course.availableSeats} din {course.capacity}
                 </span>
               </div>
+              {canEdit && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={`/courses/${course.id}/edit`} data-testid="edit-course">
+                    Editează
+                  </Link>
+                </Button>
+              )}
             </li>
           ))}
         </ul>
