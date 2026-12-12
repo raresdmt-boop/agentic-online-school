@@ -40,16 +40,26 @@ export function TeachingEnrollmentsPage() {
   )
   const courses = useAsync((signal) => loginOn401(getAllTeachingCourses(signal)), [coursesKey])
 
+  const loaded = enrollments.data
+  if (loaded !== null && loaded.page > 0 && loaded.page >= loaded.totalPages) {
+    setPageIndex(Math.max(loaded.totalPages - 1, 0))
+  }
+
   const reload = () => setReloadKey((key) => key + 1)
+
+  const choosePage = (index: number) => {
+    setOutcome(null)
+    setPageIndex(index)
+  }
 
   const chooseCourse = (value: string) => {
     setCourseId(value === '' ? null : Number(value))
-    setPageIndex(0)
+    choosePage(0)
   }
 
   const chooseStatus = (value: string) => {
     setStatus(STATUSES.find((candidate) => candidate === value) ?? null)
-    setPageIndex(0)
+    choosePage(0)
   }
 
   const complete = async (enrollment: Enrollment) => {
@@ -132,7 +142,7 @@ export function TeachingEnrollmentsPage() {
         canComplete={can('ENROLLMENT_COMPLETE_TEACHING')}
         busy={busy}
         onRetry={reload}
-        onPageChange={setPageIndex}
+        onPageChange={choosePage}
         onComplete={complete}
       />
     </section>
