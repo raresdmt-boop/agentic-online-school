@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { PRICE_FORMAT } from './format'
-import { CatalogSkeleton, EmptyBox, ReadError } from './parts'
+import { CatalogSkeleton, EmptyBox, Pagination, ReadError } from './parts'
 import type { Course, PageResponse } from './types'
 
 interface CourseListProps {
@@ -71,27 +71,7 @@ export function CourseList({
         </ul>
       )}
       {(page.content.length > 0 || page.page > 0) && (
-        <nav className="flex items-center justify-between gap-2" aria-label="Paginare">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page.page <= 0}
-            onClick={() => onPageChange(page.page - 1)}
-          >
-            Înapoi
-          </Button>
-          <span className="text-sm text-muted-foreground" data-testid="page-info">
-            Pagina {page.page + 1} din {page.totalPages} ({page.totalElements} cursuri)
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page.page + 1 >= page.totalPages}
-            onClick={() => onPageChange(page.page + 1)}
-          >
-            Înainte
-          </Button>
-        </nav>
+        <Pagination page={page} noun="cursuri" onPageChange={onPageChange} />
       )}
     </div>
   )

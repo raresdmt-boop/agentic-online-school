@@ -1,4 +1,32 @@
 import { Button } from '@/components/ui/button'
+import type { PageResponse } from './types'
+
+interface PaginationProps {
+  page: PageResponse<unknown>
+  noun: string
+  onPageChange: (page: number) => void
+}
+
+export function Pagination({ page, noun, onPageChange }: PaginationProps) {
+  return (
+    <nav className="flex items-center justify-between gap-2" aria-label="Paginare">
+      <Button variant="outline" size="sm" disabled={page.page <= 0} onClick={() => onPageChange(page.page - 1)}>
+        Înapoi
+      </Button>
+      <span className="text-sm text-muted-foreground" data-testid="page-info">
+        Pagina {page.page + 1} din {page.totalPages} ({page.totalElements} {noun})
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={page.page + 1 >= page.totalPages}
+        onClick={() => onPageChange(page.page + 1)}
+      >
+        Înainte
+      </Button>
+    </nav>
+  )
+}
 
 export function CatalogSkeleton() {
   return (
