@@ -11,7 +11,7 @@ export function AppLayout() {
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <span className="text-lg font-bold text-primary">Online School</span>
-          <nav className="flex items-center gap-3 text-sm" aria-label="Navigare">
+          <nav className="flex flex-wrap items-center gap-3 text-sm" aria-label="Navigare">
             <NavLink to="/" end className="hover:underline" data-testid="nav-catalog">
               Cursuri
             </NavLink>
@@ -23,6 +23,11 @@ export function AppLayout() {
             {can('COURSE_WRITE_OWN') && (
               <NavLink to="/teaching/courses" className="hover:underline" data-testid="nav-my-courses">
                 Cursurile mele
+              </NavLink>
+            )}
+            {can('ENROLLMENT_READ_TEACHING') && (
+              <NavLink to="/teaching/enrollments" className="hover:underline" data-testid="nav-my-learners">
+                Cursanții mei
               </NavLink>
             )}
             {can('COURSE_WRITE') && (
