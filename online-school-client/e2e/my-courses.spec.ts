@@ -22,7 +22,7 @@ const HOME = 'http://localhost:5176/'
 const SCREEN = `${HOME}teaching/courses`
 const AUTH_URL = new RegExp(`^${KEYCLOAK_AUTH_URL}\\?`)
 
-const algebra = makeCourse(7, { title: 'Algebră', description: 'Bazele algebrei', price: 250, capacity: 10 })
+const algebra = makeCourse(7, { title: 'Algebră', description: 'Bazele algebrei', price: 250, capacity: 15, availableSeats: 13 })
 const geometry = makeCourse(9, { title: 'Geometrie', description: 'Figuri și corpuri', price: 149.5, capacity: 12 })
 
 const ok = (body: unknown) => ({ status: 200, body })
