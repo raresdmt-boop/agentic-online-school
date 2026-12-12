@@ -67,3 +67,70 @@ export async function mockApi(page: Page): Promise<MockApi> {
   })
   return seen
 }
+
+export const teachers = [
+  { id: 1, fullName: 'Ioana Marin', email: 'ioana@example.com' },
+  { id: 2, fullName: 'Vlad Pop', email: 'vlad@example.com' },
+]
+
+export function makeCourse(id: number, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    title: `Curs ${id}`,
+    description: `Descrierea cursului ${id}`,
+    price: 100 + id,
+    capacity: 20,
+    availableSeats: 20 - id,
+    createdAt: '2026-01-01T10:00:00Z',
+    teacher: teachers[0],
+    ...overrides,
+  }
+}
+
+export function pageOf(content: unknown[], page = 0, totalPages = 1, totalElements = content.length) {
+  return { content, page, size: 12, totalElements, totalPages }
+}
+
+export interface CatalogRequest {
+  search: URLSearchParams
+  authorization: string | undefined
+}
+
+export interface MockCatalog {
+  courses: CatalogRequest[]
+  teachers: CatalogRequest[]
+}
+
+export interface CatalogHandlers {
+  /** Răspunsul pentru GET /api/courses; implicit o pagină cu un curs. */
+  courses?: (params: URLSearchParams, call: number) => Promise<{ status: number; body: unknown }> | { status: number; body: unknown }
+  /** Răspunsul pentru GET /api/teachers; implicit lista `teachers`. */
+  teachers?: () => { status: number; body: unknown }
+}
+
+// Înregistrat după mockApi: Playwright aplică întâi ruta adăugată ultima.
+export async function mockCatalog(page: Page, handlers: CatalogHandlers = {}): Promise<MockCatalog> {
+  const seen: MockCatalog = { courses: [], teachers: [] }
+  await page.route(`${API_URL}/api/courses?*`, async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: cors })
+    }
+    const params = new URL(request.url()).searchParams
+    seen.courses.push({ search: params, authorization: request.headers()['authorization'] })
+    const result = handlers.courses
+      ? await handlers.courses(params, seen.courses.length)
+      : { status: 200, body: pageOf([makeCourse(1)]) }
+    return jsonResponse(route, result.status, result.body)
+  })
+  await page.route(`${API_URL}/api/teachers`, (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: cors })
+    }
+    seen.teachers.push({ search: new URLSearchParams(), authorization: request.headers()['authorization'] })
+    const result = handlers.teachers ? handlers.teachers() : { status: 200, body: teachers }
+    return jsonResponse(route, result.status, result.body)
+  })
+  return seen
+}
