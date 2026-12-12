@@ -15,6 +15,11 @@ export function AppLayout() {
             <NavLink to="/" end className="hover:underline" data-testid="nav-catalog">
               Cursuri
             </NavLink>
+            {can('COURSE_WRITE_OWN') && (
+              <NavLink to="/teaching/courses" className="hover:underline" data-testid="nav-my-courses">
+                Cursurile mele
+              </NavLink>
+            )}
             {can('COURSE_WRITE') && (
               <NavLink to="/courses/new" className="hover:underline" data-testid="nav-new-course">
                 Curs nou
