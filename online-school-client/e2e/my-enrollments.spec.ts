@@ -305,30 +305,53 @@ test('dublu clic pe „Anulează”: un singur PATCH', async ({ page }) => {
   expect(patches()).toHaveLength(1)
 })
 
-for (const failure of [
-  problem(403, 'Forbidden', 'Access denied'),
-  problem(404, 'Not Found', 'Enrollment 12 not found'),
-  problem(409, 'Conflict', 'Enrollment is not ACTIVE'),
-  problem(500, 'Internal Server Error', 'Unexpected server error'),
+const zoologyDone = { ...zoology, status: 'COMPLETED' }
+
+// Lista de după eșec diferă de cea dinainte, ca reîncărcarea să se vadă în pagină.
+for (const { failure, after } of [
+  { failure: problem(403, 'Forbidden', 'Access denied'), after: [zoologyDone, algebra, music, drawing] },
+  { failure: problem(404, 'Not Found', 'Enrollment 12 not found'), after: [zoology, music, drawing] },
+  {
+    failure: problem(409, 'Conflict', 'Enrollment is not ACTIVE'),
+    after: [zoology, { ...algebra, status: 'COMPLETED' }, music, drawing],
+  },
+  {
+    failure: problem(500, 'Internal Server Error', 'Unexpected server error'),
+    after: [zoologyDone, algebra, music, drawing],
+  },
 ]) {
   const { detail } = failure.body as { detail: string }
 
-  test(`PATCH ${failure.status}: detail în pagină, lista rămâne și nu apare confirmarea`, async ({ page }) => {
+  test(`PATCH ${failure.status}: lista se recere, iar detail rămâne și fără confirmare`, async ({ page }) => {
     // Arrange
-    const { patches } = await start(page, student, { cancel: () => failure })
+    let failed = false
+    const { calls, patches } = await start(page, student, {
+      list: () => ok(failed ? after : all),
+      cancel: () => {
+        failed = true
+        return failure
+      },
+    })
     await openFromMenu(page)
+    await expect(cards(page)).toHaveCount(4)
+    const callsBefore = calls.length
 
     // Act
     await cancelButton(page, 'Algebră').click()
 
     // Assert
+    await expect(page.getByTestId('enrollment-status')).toHaveText(after.map((item) => `Stare: ${item.status}`))
+    await expect(cards(page)).toContainText(after.map((item) => item.courseTitle))
     await expect(cancelError(page)).toContainText(detail)
     await expect(heading(page)).toBeVisible()
-    await expect(cards(page)).toHaveCount(4)
     await expect(cancelSuccess(page)).toHaveCount(0)
     await expect(readError(page)).toHaveCount(0)
     await expect(page).toHaveURL(SCREEN)
     expect(patches().map((call) => call.path)).toEqual(['/api/enrollments/12/cancel'])
+    expect(calls.slice(callsBefore).map((call) => [call.method, call.path])).toEqual([
+      ['PATCH', '/api/enrollments/12/cancel'],
+      ['GET', LIST_PATH],
+    ])
   })
 }
 
@@ -336,15 +359,23 @@ for (const failure of [
   problem(403, 'Forbidden', 'Access denied'),
   problem(500, 'Internal Server Error', 'Unexpected server error'),
 ]) {
-  test(`PATCH ${failure.status}: înscrierea rămâne ACTIVE și butonul redevine activ`, async ({ page }) => {
+  test(`PATCH ${failure.status}: după recitire înscrierea rămâne ACTIVE și butonul redevine activ`, async ({ page }) => {
     // Arrange
-    await start(page, student, { cancel: () => failure })
+    let failed = false
+    await start(page, student, {
+      list: () => ok(failed ? [zoologyDone, algebra] : [zoology, algebra]),
+      cancel: () => {
+        failed = true
+        return failure
+      },
+    })
     await openFromMenu(page)
 
     // Act
     await cancelButton(page, 'Algebră').click()
 
     // Assert
+    await expect(statusOf(page, 'Zoologie')).toContainText('COMPLETED')
     await expect(cancelError(page)).toBeVisible()
     await expect(statusOf(page, 'Algebră')).toContainText('ACTIVE')
     await expect(cancelButton(page, 'Algebră')).toBeEnabled()
@@ -353,11 +384,18 @@ for (const failure of [
 
 test('o eroare urmată de o anulare reușită: mesajul de eroare dispare', async ({ page }) => {
   // Arrange
+  let failed = false
   let cancelled = false
-  const { patches } = await start(page, student, {
-    list: () => ok([cancelled ? { ...algebra, status: 'CANCELLED' } : algebra]),
+  const { calls, patches } = await start(page, student, {
+    list: () => {
+      if (cancelled) {
+        return ok([{ ...algebra, status: 'CANCELLED' }, zoology])
+      }
+      return ok(failed ? [algebra, zoology] : [algebra])
+    },
     cancel: (_id, call) => {
       if (call === 1) {
+        failed = true
         return problem(500, 'Internal Server Error', 'Unexpected server error')
       }
       cancelled = true
@@ -365,8 +403,12 @@ test('o eroare urmată de o anulare reușită: mesajul de eroare dispare', async
     },
   })
   await openFromMenu(page)
+  await expect(cards(page)).toHaveCount(1)
+  const callsBefore = calls.length
   await cancelButton(page, 'Algebră').click()
+  await expect(cards(page)).toHaveCount(2)
   await expect(cancelError(page)).toContainText('Unexpected server error')
+  expect(calls.slice(callsBefore).map((call) => call.method)).toEqual(['PATCH', 'GET'])
 
   // Act
   await cancelButton(page, 'Algebră').click()
