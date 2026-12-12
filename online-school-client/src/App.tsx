@@ -5,6 +5,7 @@ import { CatalogPage } from '@/features/catalog/CatalogPage'
 import { CourseFormPage } from '@/features/courseForm/CourseFormPage'
 import { CoursePage } from '@/features/coursePage/CoursePage'
 import { MyCoursesPage } from '@/features/myCourses/MyCoursesPage'
+import { MyEnrollmentsPage } from '@/features/myEnrollments/MyEnrollmentsPage'
 
 export function App() {
   return (
@@ -17,6 +18,9 @@ export function App() {
         </Route>
         <Route element={<RequireAuthority anyOf={['COURSE_WRITE_OWN']} />}>
           <Route path="teaching/courses" element={<MyCoursesPage />} />
+        </Route>
+        <Route element={<RequireAuthority anyOf={['ENROLLMENT_READ_OWN']} />}>
+          <Route path="enrollments" element={<MyEnrollmentsPage />} />
         </Route>
         <Route element={<RequireAuthority anyOf={['COURSE_WRITE', 'COURSE_WRITE_OWN']} />}>
           <Route path="courses/:id/edit" element={<CourseFormPage />} />
