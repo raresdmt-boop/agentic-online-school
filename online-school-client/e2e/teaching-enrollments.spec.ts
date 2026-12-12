@@ -511,10 +511,13 @@ test('finalizare: lista se recere cu aceleași filtre și pagină', async ({ pag
   expect(lastQuery(reads())).toEqual(SECOND_PAGE_QUERY)
 })
 
-test('finalizarea singurei înscrieri de pe ultima pagină: stare goală și întoarcere posibilă', async ({ page }) => {
+const trace = (calls: TeachingEnrollmentCall[]) =>
+  calls.map((call) => (call.method === 'GET' ? query(call) : call.method))
+
+test('finalizarea singurei înscrieri de pe ultima pagină: trece singur la pagina anterioară', async ({ page }) => {
   // Arrange
   let completed = false
-  const { reads } = await start(page, teacher, {
+  const { calls } = await start(page, teacher, {
     list: (params) => {
       if (params.get('page') === '1') {
         return completed ? listOf([], 1, 1, 12) : listOf([elena], 1, 2, 13)
@@ -527,6 +530,81 @@ test('finalizarea singurei înscrieri de pe ultima pagină: stare goală și în
     },
   })
   await openFilteredSecondPage(page)
+  const callsBefore = calls.length
+
+  // Act
+  await completeButton(page, 'Elena Radu').click()
+
+  // Assert
+  await expect(cards(page)).toContainText(['Dan Ionescu'])
+  await expect(cards(page)).toHaveCount(1)
+  await expect(pageInfo(page)).toHaveText('Pagina 1 din 1 (12 înscrieri)')
+  await expect(previous(page)).toBeDisabled()
+  await expect(next(page)).toBeDisabled()
+  await expect(emptyState(page)).toHaveCount(0)
+  await expect(completeSuccess(page)).toContainText('Elena Radu')
+  await expect(courseFilter(page)).toHaveValue('7')
+  await expect(statusFilter(page)).toHaveValue('ACTIVE')
+  expect(trace(calls.slice(callsBefore))).toEqual([
+    'PATCH',
+    SECOND_PAGE_QUERY,
+    { courseId: '7', status: 'ACTIVE', page: '0' },
+  ])
+})
+
+test('pagina 3 golită prin finalizare: trece la ultima pagină validă (a doua), nu la prima', async ({ page }) => {
+  // Arrange
+  let completed = false
+  const { calls } = await start(page, teacher, {
+    list: (params) => {
+      const index = Number(params.get('page') ?? '0')
+      if (index === 2) {
+        return completed ? listOf([], 2, 2, 24) : listOf([elena], 2, 3, 25)
+      }
+      return listOf([[dan], [horia]][index], index, completed ? 2 : 3, completed ? 24 : 25)
+    },
+    complete: () => {
+      completed = true
+      return ok({ ...elena, status: 'COMPLETED' })
+    },
+  })
+  await openFromMenu(page)
+  await next(page).click()
+  await expect(card(page, 'Horia Nistor')).toBeVisible()
+  await next(page).click()
+  await expect(pageInfo(page)).toContainText('Pagina 3 din 3')
+  const callsBefore = calls.length
+
+  // Act
+  await completeButton(page, 'Elena Radu').click()
+
+  // Assert
+  await expect(cards(page)).toContainText(['Horia Nistor'])
+  await expect(cards(page)).toHaveCount(1)
+  await expect(pageInfo(page)).toHaveText('Pagina 2 din 2 (24 înscrieri)')
+  await expect(emptyState(page)).toHaveCount(0)
+  await expect(completeSuccess(page)).toContainText('Elena Radu')
+  expect(trace(calls.slice(callsBefore))).toEqual(['PATCH', { page: '2' }, { page: '1' }])
+})
+
+test('pagina 2 golită și totalPages 0: trece la prima pagină, goală, cu mesajul păstrat', async ({ page }) => {
+  // Arrange
+  let completed = false
+  const { calls } = await start(page, teacher, {
+    list: (params) => {
+      const index = Number(params.get('page') ?? '0')
+      if (completed) {
+        return listOf([], index, 0, 0)
+      }
+      return listOf(index === 1 ? [elena] : [dan], index, 2, 13)
+    },
+    complete: () => {
+      completed = true
+      return ok({ ...elena, status: 'COMPLETED' })
+    },
+  })
+  await openFilteredSecondPage(page)
+  const callsBefore = calls.length
 
   // Act
   await completeButton(page, 'Elena Radu').click()
@@ -534,11 +612,136 @@ test('finalizarea singurei înscrieri de pe ultima pagină: stare goală și în
   // Assert
   await expect(emptyState(page)).toBeVisible()
   await expect(cards(page)).toHaveCount(0)
-  expect(lastQuery(reads())).toEqual(SECOND_PAGE_QUERY)
-  await previous(page).click()
-  await expect(cards(page)).toContainText(['Dan Ionescu'])
-  expect(lastQuery(reads())).toEqual({ courseId: '7', status: 'ACTIVE', page: '0' })
+  await expect(pageInfo(page)).toHaveCount(0)
+  await expect(completeSuccess(page)).toContainText('Elena Radu')
+  expect(trace(calls.slice(callsBefore))).toEqual([
+    'PATCH',
+    SECOND_PAGE_QUERY,
+    { courseId: '7', status: 'ACTIVE', page: '0' },
+  ])
 })
+
+test('PATCH 409 care golește ultima pagină: întoarcere automată cu eroarea păstrată', async ({ page }) => {
+  // Arrange
+  let failed = false
+  const { calls } = await start(page, teacher, {
+    list: (params) => {
+      if (params.get('page') === '1') {
+        return failed ? listOf([], 1, 1, 12) : listOf([elena], 1, 2, 13)
+      }
+      return listOf([dan], 0, failed ? 1 : 2, failed ? 12 : 13)
+    },
+    complete: () => {
+      failed = true
+      return problem(409, 'Conflict', 'Enrollment is not ACTIVE')
+    },
+  })
+  await openFilteredSecondPage(page)
+  const callsBefore = calls.length
+
+  // Act
+  await completeButton(page, 'Elena Radu').click()
+
+  // Assert
+  await expect(cards(page)).toContainText(['Dan Ionescu'])
+  await expect(pageInfo(page)).toHaveText('Pagina 1 din 1 (12 înscrieri)')
+  await expect(emptyState(page)).toHaveCount(0)
+  await expect(completeError(page)).toContainText('Enrollment is not ACTIVE')
+  await expect(completeSuccess(page)).toHaveCount(0)
+  expect(trace(calls.slice(callsBefore))).toEqual([
+    'PATCH',
+    SECOND_PAGE_QUERY,
+    { courseId: '7', status: 'ACTIVE', page: '0' },
+  ])
+})
+
+const outcomes = [
+  {
+    kind: 'succes',
+    result: () => ok({ ...elena, status: 'COMPLETED' }),
+    message: completeSuccess,
+    text: 'Elena Radu',
+  },
+  {
+    kind: 'eroare',
+    result: () => problem(409, 'Conflict', 'Enrollment is not ACTIVE'),
+    message: completeError,
+    text: 'Enrollment is not ACTIVE',
+  },
+]
+
+for (const { kind, result, message, text } of outcomes) {
+  test(`mesajul de ${kind} rămâne cât lista se recitește și după recitire`, async ({ page }) => {
+    // Arrange
+    const pending = gate()
+    let attempted = false
+    await start(page, teacher, {
+      list: async () => {
+        if (attempted) {
+          await pending.wait
+        }
+        return listOf(all)
+      },
+      complete: () => {
+        attempted = true
+        return result()
+      },
+    })
+    await openFromMenu(page)
+
+    // Act
+    await completeButton(page, 'Elena Radu').click()
+
+    // Assert
+    await expect(loading(page)).toBeVisible()
+    await expect(message(page)).toContainText(text)
+    pending.open()
+    await expect(cards(page)).toHaveCount(4)
+    await expect(message(page)).toContainText(text)
+  })
+
+  for (const { change, act, shown } of [
+    {
+      change: 'filtrului de curs',
+      act: (page: Page) => courseFilter(page).selectOption('7'),
+      shown: 'Dan Ionescu',
+    },
+    {
+      change: 'filtrului de stare',
+      act: (page: Page) => statusFilter(page).selectOption('ACTIVE'),
+      shown: 'Dan Ionescu',
+    },
+    { change: 'paginii cu „Înainte”', act: (page: Page) => next(page).click(), shown: 'Florin Stan' },
+    { change: 'paginii cu „Înapoi”', act: (page: Page) => previous(page).click(), shown: 'Dan Ionescu' },
+  ]) {
+    test(`mesajul de ${kind} se golește la schimbarea ${change}`, async ({ page }) => {
+      // Arrange
+      const { calls } = await start(page, teacher, {
+        list: (params) => {
+          const index = Number(params.get('page') ?? '0')
+          return listOf([[dan], [elena], [florin]][index], index, 3, 25)
+        },
+        complete: result,
+      })
+      await openFromMenu(page)
+      await next(page).click()
+      await expect(pageInfo(page)).toContainText('Pagina 2 din 3')
+      const callsBefore = calls.length
+      await completeButton(page, 'Elena Radu').click()
+      await expect.poll(() => calls.slice(callsBefore).map((call) => call.method)).toEqual(['PATCH', 'GET'])
+      await expect(card(page, 'Elena Radu')).toBeVisible()
+      await expect(message(page)).toContainText(text)
+
+      // Act
+      await act(page)
+
+      // Assert
+      await expect(card(page, shown)).toBeVisible()
+      await expect(completeSuccess(page)).toHaveCount(0)
+      await expect(completeError(page)).toHaveCount(0)
+    })
+  }
+}
 
 test('fără trimitere dublă: cât cererea e în curs butonul e dezactivat și pleacă un singur PATCH', async ({
   page,
