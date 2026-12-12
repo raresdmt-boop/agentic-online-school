@@ -147,3 +147,55 @@ export async function mockCatalog(page: Page, handlers: CatalogHandlers = {}): P
   })
   return seen
 }
+
+export interface CourseCall {
+  method: string
+  path: string
+  body: unknown
+  authorization: string | undefined
+}
+
+export interface CourseResult {
+  status: number
+  body: unknown
+}
+
+export interface CourseHandlers {
+  get?: (id: number, call: number) => Promise<CourseResult> | CourseResult
+  post?: (body: Record<string, unknown>, call: number) => Promise<CourseResult> | CourseResult
+  put?: (id: number, body: Record<string, unknown>, call: number) => Promise<CourseResult> | CourseResult
+}
+
+export interface MockCourses {
+  calls: CourseCall[]
+  of: (method: string) => CourseCall[]
+}
+
+export async function mockCourses(page: Page, handlers: CourseHandlers = {}): Promise<MockCourses> {
+  const calls: CourseCall[] = []
+  const of = (method: string) => calls.filter((call) => call.method === method)
+  const handle = async (route: Route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: cors })
+    }
+    const method = request.method()
+    const path = new URL(request.url()).pathname
+    const id = Number(path.split('/')[3])
+    const body = request.postData() ? JSON.parse(request.postData() as string) : undefined
+    calls.push({ method, path, body, authorization: request.headers()['authorization'] })
+    const call = of(method).length
+    let result: CourseResult
+    if (method === 'POST') {
+      result = handlers.post ? await handlers.post(body, call) : { status: 201, body: makeCourse(100, body) }
+    } else if (method === 'PUT') {
+      result = handlers.put ? await handlers.put(id, body, call) : { status: 200, body: makeCourse(id, body) }
+    } else {
+      result = handlers.get ? await handlers.get(id, call) : { status: 200, body: makeCourse(id) }
+    }
+    return jsonResponse(route, result.status, result.body)
+  }
+  await page.route(`${API_URL}/api/courses`, handle)
+  await page.route(`${API_URL}/api/courses/*`, handle)
+  return { calls, of }
+}
