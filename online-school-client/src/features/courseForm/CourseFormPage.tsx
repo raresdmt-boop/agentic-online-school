@@ -24,8 +24,21 @@ export function CourseFormPage() {
   const validId = courseId !== null && Number.isInteger(courseId) && courseId > 0
   const chooseTeacher = can('COURSE_WRITE')
 
-  const course = useAsync(validId ? (signal) => getCourse(courseId, signal) : null, [courseId, reloadKey])
-  const teachers = useAsync(chooseTeacher ? (signal) => getTeachers(signal) : null, [chooseTeacher, reloadKey])
+  const guardRead =
+    <T,>(read: (signal: AbortSignal) => Promise<T>) =>
+    async (signal: AbortSignal) => {
+      try {
+        return await read(signal)
+      } catch (error) {
+        if (isApiError(error) && error.status === 401) {
+          await login()
+        }
+        throw error
+      }
+    }
+
+  const course = useAsync(validId ? guardRead((signal) => getCourse(courseId, signal)) : null, [courseId, reloadKey])
+  const teachers = useAsync(chooseTeacher ? guardRead((signal) => getTeachers(signal)) : null, [chooseTeacher, reloadKey])
 
   const save = async (request: CourseRequest) => {
     setBusy(true)
@@ -68,6 +81,7 @@ export function CourseFormPage() {
         initial={course.data === null ? EMPTY_VALUES : valuesFromCourse(course.data)}
         teachers={chooseTeacher ? (teachers.data ?? []) : null}
         teachersError={teachers.error}
+        teachersLoading={teachers.loading}
         busy={busy}
         failure={failure}
         submitLabel={editing ? 'Salvează' : 'Creează cursul'}

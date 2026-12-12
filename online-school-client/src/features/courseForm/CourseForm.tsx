@@ -10,6 +10,7 @@ interface CourseFormProps {
   initial: CourseFormValues
   teachers: Teacher[] | null
   teachersError: string | null
+  teachersLoading: boolean
   busy: boolean
   failure: SaveFailure | null
   submitLabel: string
@@ -22,6 +23,7 @@ export function CourseForm({
   initial,
   teachers,
   teachersError,
+  teachersLoading,
   busy,
   failure,
   submitLabel,
@@ -113,13 +115,18 @@ export function CourseForm({
             aria-invalid={errors.teacherId !== undefined}
             data-testid="course-teacher"
           >
-            <option value="">Alege profesorul</option>
+            <option value="">{teachersLoading ? 'Se încarcă profesorii...' : 'Alege profesorul'}</option>
             {teachers.map((teacher) => (
               <option key={teacher.id} value={teacher.id}>
                 {teacher.fullName}
               </option>
             ))}
           </select>
+          {teachersLoading && (
+            <span className="text-sm text-muted-foreground" role="status" data-testid="course-teachers-loading">
+              Se încarcă lista de profesori...
+            </span>
+          )}
           {errors.teacherId && <FieldError message={errors.teacherId} />}
         </label>
       )}
