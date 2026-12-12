@@ -1,3 +1,4 @@
+import { FailureAlert } from '@/components/FailureAlert'
 import { Alert } from '@/components/ui/alert'
 import type { EnrollOutcome } from './types'
 
@@ -10,19 +11,5 @@ export function EnrollResult({ outcome }: { outcome: EnrollOutcome }) {
     )
   }
 
-  const { title, message, details } = outcome.failure
-
-  return (
-    <Alert variant="destructive" data-testid="enroll-error">
-      <p className="font-medium">{title}</p>
-      <p>{message}</p>
-      {details.length > 0 && (
-        <ul className="mt-1 list-disc pl-5">
-          {details.map((detail) => (
-            <li key={detail}>{detail}</li>
-          ))}
-        </ul>
-      )}
-    </Alert>
-  )
+  return <FailureAlert failure={outcome.failure} testId="enroll-error" />
 }
