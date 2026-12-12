@@ -7,7 +7,7 @@ export interface Teacher {
 export interface Course {
   id: number
   title: string
-  description: string | null
+  description: string
   price: number
   capacity: number
   availableSeats: number
