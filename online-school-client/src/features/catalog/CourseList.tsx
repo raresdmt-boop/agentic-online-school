@@ -1,0 +1,71 @@
+import { Button } from '@/components/ui/button'
+import { CatalogSkeleton, EmptyBox, ReadError } from './parts'
+import type { Course, PageResponse } from './types'
+
+interface CourseListProps {
+  loading: boolean
+  error: string | null
+  page: PageResponse<Course> | null
+  onRetry: () => void
+  onPageChange: (page: number) => void
+}
+
+const PRICE_FORMAT = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+// Doar afișează: filtrarea, paginarea și locurile libere vin gata calculate de la API.
+export function CourseList({ loading, error, page, onRetry, onPageChange }: CourseListProps) {
+  if (loading) {
+    return <CatalogSkeleton />
+  }
+  if (error !== null) {
+    return <ReadError message={error} onRetry={onRetry} />
+  }
+  if (page === null || page.content.length === 0) {
+    return <EmptyBox>Nu există cursuri pentru criteriile alese.</EmptyBox>
+  }
+
+  return (
+    <div className="space-y-4">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="course-list">
+        {page.content.map((course) => (
+          <li
+            key={course.id}
+            className="flex flex-col gap-2 rounded-lg border border-border p-4"
+            data-testid="course-card"
+          >
+            <h2 className="text-base font-semibold">{course.title}</h2>
+            <p className="text-sm text-muted-foreground">{course.teacher.fullName}</p>
+            {course.description && <p className="line-clamp-3 text-sm">{course.description}</p>}
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2 text-sm">
+              <span className="font-medium">{PRICE_FORMAT.format(course.price)}</span>
+              <span data-testid="available-seats">
+                Locuri libere: {course.availableSeats} din {course.capacity}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <nav className="flex items-center justify-between gap-2" aria-label="Paginare">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={page.page <= 0}
+          onClick={() => onPageChange(page.page - 1)}
+        >
+          Înapoi
+        </Button>
+        <span className="text-sm text-muted-foreground" data-testid="page-info">
+          Pagina {page.page + 1} din {page.totalPages} ({page.totalElements} cursuri)
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={page.page + 1 >= page.totalPages}
+          onClick={() => onPageChange(page.page + 1)}
+        >
+          Înainte
+        </Button>
+      </nav>
+    </div>
+  )
+}
