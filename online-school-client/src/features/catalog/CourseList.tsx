@@ -8,26 +8,37 @@ interface CourseListProps {
   error: string | null
   page: PageResponse<Course> | null
   canEdit: boolean
+  emptyMessage?: string
+  retryLabel?: string
   onRetry: () => void
   onPageChange: (page: number) => void
 }
 
 const PRICE_FORMAT = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export function CourseList({ loading, error, page, canEdit, onRetry, onPageChange }: CourseListProps) {
+export function CourseList({
+  loading,
+  error,
+  page,
+  canEdit,
+  emptyMessage = 'Nu există cursuri pentru criteriile alese.',
+  retryLabel,
+  onRetry,
+  onPageChange,
+}: CourseListProps) {
   if (loading) {
     return <CatalogSkeleton />
   }
   if (error !== null) {
-    return <ReadError message={error} onRetry={onRetry} />
+    return <ReadError message={error} onRetry={onRetry} retryLabel={retryLabel} />
   }
   if (page === null) {
-    return <EmptyBox>Nu există cursuri pentru criteriile alese.</EmptyBox>
+    return <EmptyBox>{emptyMessage}</EmptyBox>
   }
 
   return (
     <div className="space-y-4">
-      {page.content.length === 0 && <EmptyBox>Nu există cursuri pentru criteriile alese.</EmptyBox>}
+      {page.content.length === 0 && <EmptyBox>{emptyMessage}</EmptyBox>}
       {page.content.length > 0 && (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="course-list">
           {page.content.map((course) => (

@@ -10,14 +10,20 @@ export function CatalogSkeleton() {
   )
 }
 
-export function ReadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+interface ReadErrorProps {
+  message: string
+  onRetry: () => void
+  retryLabel?: string
+}
+
+export function ReadError({ message, onRetry, retryLabel = 'Reîncearcă' }: ReadErrorProps) {
   return (
     <div className="flex flex-wrap items-center gap-3" data-testid="catalog-error">
       <p role="alert" className="text-sm text-destructive">
         {message}
       </p>
       <Button variant="outline" size="sm" onClick={onRetry}>
-        Reîncearcă
+        {retryLabel}
       </Button>
     </div>
   )
