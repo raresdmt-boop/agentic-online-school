@@ -3,6 +3,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { RequireAuthority } from '@/components/layout/RequireAuthority'
 import { CatalogPage } from '@/features/catalog/CatalogPage'
 import { CourseFormPage } from '@/features/courseForm/CourseFormPage'
+import { CoursePage } from '@/features/coursePage/CoursePage'
 import { MyCoursesPage } from '@/features/myCourses/MyCoursesPage'
 
 export function App() {
@@ -10,6 +11,7 @@ export function App() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<CatalogPage />} />
+        <Route path="courses/:id" element={<CoursePage />} />
         <Route element={<RequireAuthority anyOf={['COURSE_WRITE']} />}>
           <Route path="courses/new" element={<CourseFormPage />} />
         </Route>

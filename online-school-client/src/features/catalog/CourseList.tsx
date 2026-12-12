@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { PRICE_FORMAT } from './format'
 import { CatalogSkeleton, EmptyBox, ReadError } from './parts'
 import type { Course, PageResponse } from './types'
 
@@ -13,8 +14,6 @@ interface CourseListProps {
   onRetry: () => void
   onPageChange: (page: number) => void
 }
-
-const PRICE_FORMAT = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function CourseList({
   loading,
@@ -47,7 +46,11 @@ export function CourseList({
               className="flex flex-col gap-2 rounded-lg border border-border p-4"
               data-testid="course-card"
             >
-              <h2 className="text-base font-semibold">{course.title}</h2>
+              <h2 className="text-base font-semibold">
+                <Link to={`/courses/${course.id}`} className="hover:underline" data-testid="course-link">
+                  {course.title}
+                </Link>
+              </h2>
               <p className="text-sm text-muted-foreground">{course.teacher.fullName}</p>
               {course.description && <p className="line-clamp-3 text-sm">{course.description}</p>}
               <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2 text-sm">
