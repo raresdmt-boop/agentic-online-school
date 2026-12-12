@@ -1,0 +1,1 @@
+{"apiUrl": "http://localhost:8090", "aiUrl": "http://localhost:8083", "keycloakUrl": "http://localhost:8190", "realm": "online-school", "clientId": "online-school-client"}
