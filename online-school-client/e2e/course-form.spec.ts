@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { admin, makeCourse, mockApi, mockCatalog, mockConfig, mockCourses, pageOf, student, teacher, teachers } from './mock-api.ts'
 import type { CourseHandlers } from './mock-api.ts'
+import { KEYCLOAK_AUTH_URL } from './mock-api.ts'
 import { mockKeycloak } from './mock-keycloak.ts'
 
 type User = typeof student
@@ -352,4 +353,145 @@ test('validarea de client: titlu gol, titlu de peste 120 de caractere, capacitat
   await expect(page.getByTestId('course-price')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.getByTestId('course-title')).toHaveAttribute('aria-invalid', 'false')
   expect(courses.of('POST')).toHaveLength(0)
+})
+
+async function startWatching(page: Page, user: User, handlers: CourseHandlers, teachersHandler?: () => Promise<{ status: number; body: unknown }> | { status: number; body: unknown }) {
+  await mockConfig(page)
+  await mockApi(page, user)
+  const keycloak = await mockKeycloak(page)
+  await mockCatalog(page, { courses: () => ({ status: 200, body: pageOf([course7]) }), teachers: teachersHandler })
+  const courses = await mockCourses(page, handlers)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Autentificare' }).click()
+  await page.getByRole('button', { name: 'Sign In' }).click()
+  await expect(page.getByTestId('user-name')).toHaveText(user.fullName)
+  const navigationsBefore = keycloak.authNavigations.length
+  return { courses, keycloak, navigationsBefore }
+}
+
+const AUTH_URL = new RegExp(`^${KEYCLOAK_AUTH_URL}\\?`)
+
+test('401 la salvare (creare): pornește redirectul spre login, nu pagină albă', async ({ page }) => {
+  const { courses, keycloak, navigationsBefore } = await startWatching(page, admin, {
+    post: () => problem(401, 'Unauthorized', 'Token expired'),
+  })
+
+  await page.getByTestId('nav-new-course').click()
+  await fillValid(page)
+  await page.getByTestId('course-save').click()
+
+  await expect(page).toHaveURL(AUTH_URL)
+  await expect(page.getByRole('heading', { name: 'Autentificare Keycloak' })).toBeVisible()
+  expect(keycloak.authNavigations.length).toBeGreaterThan(navigationsBefore)
+  expect(courses.of('POST')).toHaveLength(1)
+})
+
+test('401 la salvare (editare): pornește redirectul spre login', async ({ page }) => {
+  const { courses } = await startWatching(page, admin, {
+    get: (id) => ({ status: 200, body: { ...course7, id } }),
+    put: () => problem(401, 'Unauthorized', 'Token expired'),
+  })
+
+  await page.getByTestId('edit-course').click()
+  await expect(page.getByTestId('course-title')).toHaveValue('Algebră')
+  await page.getByTestId('course-save').click()
+
+  await expect(page).toHaveURL(AUTH_URL)
+  await expect(page.getByRole('heading', { name: 'Autentificare Keycloak' })).toBeVisible()
+  expect(courses.of('PUT')).toHaveLength(1)
+})
+
+test('401 la citirea cursului: pornește redirectul spre login', async ({ page }) => {
+  const { keycloak, navigationsBefore } = await startWatching(page, admin, {
+    get: () => problem(401, 'Unauthorized', 'Token expired'),
+  })
+
+  await page.goto('/courses/7/edit')
+
+  await expect(page).toHaveURL(AUTH_URL)
+  await expect(page.getByRole('heading', { name: 'Autentificare Keycloak' })).toBeVisible()
+  expect(keycloak.authNavigations.length).toBeGreaterThan(navigationsBefore)
+})
+
+test('401 la citirea profesorilor: pornește redirectul spre login', async ({ page }) => {
+  const { keycloak, navigationsBefore } = await startWatching(
+    page,
+    admin,
+    {},
+    () => problem(401, 'Unauthorized', 'Token expired'),
+  )
+
+  await page.getByTestId('nav-new-course').click()
+
+  await expect(page).toHaveURL(AUTH_URL)
+  await expect(page.getByRole('heading', { name: 'Autentificare Keycloak' })).toBeVisible()
+  expect(keycloak.authNavigations.length).toBeGreaterThan(navigationsBefore)
+})
+
+test('404 la creare (profesor inexistent): mesajul serverului în formular, datele rămân', async ({ page }) => {
+  const detail = 'Teacher 2 not found'
+  const courses = await start(page, admin, { post: () => problem(404, 'Not Found', detail) })
+
+  await page.getByTestId('nav-new-course').click()
+  await fillValid(page)
+  await page.getByTestId('course-save').click()
+
+  await expect(page.getByTestId('course-save-error')).toContainText(detail)
+  await expect(page).toHaveURL(`${HOME}courses/new`)
+  await expect(page.getByTestId('course-title')).toHaveValue('Geometrie')
+  await expect(page.getByTestId('course-save')).toBeEnabled()
+  expect(courses.of('POST')).toHaveLength(1)
+})
+
+test('404 la editare (curs sau profesor inexistent): mesajul serverului în formular', async ({ page }) => {
+  const detail = 'Course 7 not found'
+  const courses = await start(page, admin, {
+    get: (id) => ({ status: 200, body: { ...course7, id } }),
+    put: () => problem(404, 'Not Found', detail),
+  })
+
+  await page.getByTestId('edit-course').click()
+  await expect(page.getByTestId('course-title')).toHaveValue('Algebră')
+  await page.getByTestId('course-save').click()
+
+  await expect(page.getByTestId('course-save-error')).toContainText(detail)
+  await expect(page).toHaveURL(`${HOME}courses/7/edit`)
+  await expect(page.getByTestId('course-title')).toHaveValue('Algebră')
+  await expect(page.getByTestId('course-save')).toBeEnabled()
+  expect(courses.of('PUT')).toHaveLength(1)
+})
+
+test('403 la teacherId schimbat de TEACHER: mesajul serverului în formular', async ({ page }) => {
+  const detail = 'Teachers cannot change the teacher of a course'
+  const courses = await start(page, teacher, {
+    get: (id) => ({ status: 200, body: { ...course7, id, teacher: teachers[0] } }),
+    put: () => problem(403, 'Forbidden', detail),
+  })
+
+  await page.goto('/courses/7/edit')
+  await expect(page.getByTestId('course-title')).toHaveValue('Algebră')
+  await page.getByTestId('course-save').click()
+
+  await expect(page.getByTestId('course-save-error')).toContainText(detail)
+  await expect(page.getByTestId('course-form')).toBeVisible()
+  await expect(page.getByTestId('course-save')).toBeEnabled()
+  expect(courses.of('PUT')).toHaveLength(1)
+})
+
+test('ADMIN: indicatorul de încărcare a profesorilor apare cât GET /api/teachers nu a răspuns și dispare după', async ({ page }) => {
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await startWatching(page, admin, {}, async () => {
+    await gate
+    return { status: 200, body: teachers }
+  })
+
+  await page.getByTestId('nav-new-course').click()
+
+  await expect(page.getByTestId('course-teachers-loading')).toBeVisible()
+  release()
+  await expect(page.getByTestId('course-teachers-loading')).toHaveCount(0)
+  await expect(page.getByTestId('course-teacher').locator('option')).toHaveCount(3)
 })

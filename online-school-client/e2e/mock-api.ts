@@ -119,7 +119,7 @@ export interface MockCatalog {
 
 export interface CatalogHandlers {
   courses?: (params: URLSearchParams, call: number) => Promise<{ status: number; body: unknown }> | { status: number; body: unknown }
-  teachers?: () => { status: number; body: unknown }
+  teachers?: () => Promise<{ status: number; body: unknown }> | { status: number; body: unknown }
 }
 
 export async function mockCatalog(page: Page, handlers: CatalogHandlers = {}): Promise<MockCatalog> {
@@ -136,13 +136,13 @@ export async function mockCatalog(page: Page, handlers: CatalogHandlers = {}): P
       : { status: 200, body: pageOf([makeCourse(1)]) }
     return jsonResponse(route, result.status, result.body)
   })
-  await page.route(`${API_URL}/api/teachers`, (route) => {
+  await page.route(`${API_URL}/api/teachers`, async (route) => {
     const request = route.request()
     if (request.method() === 'OPTIONS') {
       return route.fulfill({ status: 204, headers: cors })
     }
     seen.teachers.push({ search: new URLSearchParams(), authorization: request.headers()['authorization'] })
-    const result = handlers.teachers ? handlers.teachers() : { status: 200, body: teachers }
+    const result = handlers.teachers ? await handlers.teachers() : { status: 200, body: teachers }
     return jsonResponse(route, result.status, result.body)
   })
   return seen
